@@ -43,6 +43,7 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>Screen-space pixel vertical fine-tune (-80..+80 px, zoom-independent).</summary>
     public float MultiplayerWorldPetOffsetY { get; set; } = 0f;
     public float MultiplayerWorldMaxDistance { get; set; } = 40f;
+    public int MultiplayerWorldMaxPets { get; set; } = 12;
     public bool MultiplayerShowWorldPetLabels { get; set; } = false;
     public bool MultiplayerShowPartyPets { get; set; } = true;
     public float MultiplayerPartyPetScale { get; set; } = 0.85f;

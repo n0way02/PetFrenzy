@@ -983,11 +983,27 @@ public sealed unsafe class PetSimulationService : IDisposable
         "4c63322ec87f3f622e15ed19aacb6054d392c3c831809df7d892ecad2b6c17fa",
     };
 
-    private static string? GetLocalPlayerHash()
+    private uint cachedHashEntityId;
+    private string? cachedPlayerHash;
+    private float simAccumSec;
+
+    private string? GetLocalPlayerHash()
     {
-        var name = Plugin.ObjectTable.LocalPlayer?.Name.ToString();
+        var lp = Plugin.ObjectTable.LocalPlayer;
+        if (lp == null)
+        {
+            cachedHashEntityId = 0;
+            cachedPlayerHash = null;
+            return null;
+        }
+        if (cachedHashEntityId == lp.EntityId && cachedPlayerHash != null)
+            return cachedPlayerHash;
+
+        var name = lp.Name.TextValue;
         if (string.IsNullOrWhiteSpace(name)) return null;
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToLowerInvariant()))).ToLowerInvariant();
+        cachedHashEntityId = lp.EntityId;
+        cachedPlayerHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.Trim().ToLowerInvariant()))).ToLowerInvariant();
+        return cachedPlayerHash;
     }
 
     public bool IsCreatorCharacter()
@@ -1228,12 +1244,18 @@ public sealed unsafe class PetSimulationService : IDisposable
         if (ReactionTimerSec > 0f) ReactionTimerSec = MathF.Max(0f, ReactionTimerSec - dt);
         if (WobblePulseSec > 0f) WobblePulseSec = MathF.Max(0f, WobblePulseSec - dt);
 
+        // Throttle non-visual simulation & FFXIV state polling to 4 Hz (250ms) for near-zero CPU overhead!
+        simAccumSec += dt;
+        if (simAccumSec < 0.25f) return;
+        var simDt = simAccumSec;
+        simAccumSec = 0f;
+
         var pet = Plugin.Config.Pet;
 
         // Online time Coin reward (+12 Coins every 10 minutes online; paused during Hibernation!)
         if (Plugin.ClientState.IsLoggedIn && !pet.IsHibernating)
         {
-            pet.OnlineRewardSeconds += dt;
+            pet.OnlineRewardSeconds += simDt;
             if (pet.OnlineRewardSeconds >= OnlineRewardIntervalSec)
             {
                 pet.OnlineRewardSeconds -= OnlineRewardIntervalSec;
@@ -1250,7 +1272,7 @@ public sealed unsafe class PetSimulationService : IDisposable
         // Hatching animation countdown
         if (HatchAnimTimerSec > 0f)
         {
-            HatchAnimTimerSec -= dt;
+            HatchAnimTimerSec -= simDt;
             CurrentMood = PetMood.Hatching;
             if (HatchAnimTimerSec <= 0f)
             {
@@ -1264,7 +1286,7 @@ public sealed unsafe class PetSimulationService : IDisposable
         {
             if (Plugin.ClientState.IsLoggedIn)
             {
-                pet.EggProgress = MathF.Min(100f, pet.EggProgress + dt * 1.15f);
+                pet.EggProgress = MathF.Min(100f, pet.EggProgress + simDt * 1.15f);
                 if (pet.EggProgress >= 100f)
                 {
                     BeginHatchingAnimation();
@@ -1275,10 +1297,10 @@ public sealed unsafe class PetSimulationService : IDisposable
         }
 
         // Exact 16-hour full hunger drain (100% / 16h); after 12h at 0% Hunger -> Hibernation!
-        pet.Hunger = MathF.Max(0f, pet.Hunger - dt * HungerDecayPerSec);
+        pet.Hunger = MathF.Max(0f, pet.Hunger - simDt * HungerDecayPerSec);
         if (pet.Hunger <= 0f)
         {
-            pet.ZeroHungerSeconds += dt;
+            pet.ZeroHungerSeconds += simDt;
             if (pet.ZeroHungerSeconds >= HibernationThresholdSec && !pet.IsHibernating)
             {
                 EnterHibernation();
@@ -1291,17 +1313,17 @@ public sealed unsafe class PetSimulationService : IDisposable
 
         if (pet.IsHibernating || ManualNap || stationarySec >= AfkSleepThresholdSec)
         {
-            pet.Energy = MathF.Min(100f, pet.Energy + dt * 1.2f);
+            pet.Energy = MathF.Min(100f, pet.Energy + simDt * 1.2f);
         }
         else
         {
             var happyRate = pet.Hunger <= 0f ? StarvingHappinessDecayPerSec : HappinessDecayPerSec;
-            pet.Happiness = MathF.Max(10f, pet.Happiness - dt * happyRate);
-            pet.Energy = MathF.Max(15f, pet.Energy - dt * EnergyDecayPerSec);
+            pet.Happiness = MathF.Max(10f, pet.Happiness - simDt * happyRate);
+            pet.Energy = MathF.Max(15f, pet.Energy - simDt * EnergyDecayPerSec);
         }
 
         // Inspect live FFXIV character state
-        EvaluateGameEvents(now, dt);
+        EvaluateGameEvents(now, simDt);
 
         // Determine displayed mood by priority
         CurrentMood = ResolveMood();

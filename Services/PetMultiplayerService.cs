@@ -137,13 +137,26 @@ public sealed class PetMultiplayerService : IDisposable
     public int OnlineTotalCount { get; private set; }
     public int ZonePeerCount { get; private set; }
     public int PartyPeerCount { get; private set; }
+    public int PeersGeneration { get; private set; }
     public BossInviteSnapshot? PendingBossInvite { get { lock (peerLock) return pendingBossInvite; } }
 
-    public List<RemotePetPeer> GetBossFighterPeers(PartyBossSnapshot? boss)
+    private List<RemotePetPeer> cachedBossFighters = new();
+    private int cachedBossFightersGen = -1;
+    private string cachedBossFightersId = string.Empty;
+    private int cachedBossFightersParticipantCount = -1;
+
+    public IReadOnlyList<RemotePetPeer> GetBossFighterPeers(PartyBossSnapshot? boss)
     {
         lock (peerLock)
         {
-            if (boss == null) return new List<RemotePetPeer>(partyPeers);
+            if (boss == null) return partyPeers;
+            if (cachedBossFightersGen == PeersGeneration
+                && string.Equals(cachedBossFightersId, boss.BossId, StringComparison.Ordinal)
+                && cachedBossFightersParticipantCount == boss.ParticipantKeys.Count)
+            {
+                return cachedBossFighters;
+            }
+
             var result = new List<RemotePetPeer>(7);
             var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -157,7 +170,12 @@ public sealed class PetMultiplayerService : IDisposable
                 if (peersByKey.TryGetValue(pk, out var zonePeer) && added.Add(zonePeer.PlayerKey))
                     result.Add(zonePeer);
             }
-            return result;
+
+            cachedBossFighters = result;
+            cachedBossFightersGen = PeersGeneration;
+            cachedBossFightersId = boss.BossId;
+            cachedBossFightersParticipantCount = boss.ParticipantKeys.Count;
+            return cachedBossFighters;
         }
     }
     public string LastError { get; private set; } = string.Empty;
@@ -570,6 +588,11 @@ public sealed class PetMultiplayerService : IDisposable
         if (!Plugin.ClientState.IsLoggedIn)
             return;
 
+        var now = Environment.TickCount64;
+        // Fast-path exit BEFORE allocating any visual signature string!
+        if (now - lastSyncStartedMs < FastSyncIntervalMs)
+            return;
+
         var local = Plugin.ObjectTable.LocalPlayer;
         if (local == null) return;
 
@@ -588,7 +611,6 @@ public sealed class PetMultiplayerService : IDisposable
         var sig = $"{territoryId}|{currentWorldId}|{(int)sim.CurrentMood}|{sim.IsWeaponDrawn}|{sim.CurrentJob.JobId}|{(int)pet.Species}|{(int)pet.EquippedAccessory}|{(int)pet.EquippedOutfit}|{(int)pet.EquippedWeaponSkin}|{pet.Level}|{pet.IsHatched}|{pet.IsHibernating}|{cfg.MultiplayerShareOwnPet}";
 
         var hasActiveBoss = ActiveBoss is { IsEnded: false };
-        var now = Environment.TickCount64;
         var interval = sig != lastVisualSignature
             ? FastSyncIntervalMs
             : (hasActiveBoss ? BossActiveSyncIntervalMs : NormalSyncIntervalMs);
@@ -775,6 +797,7 @@ public sealed class PetMultiplayerService : IDisposable
                 OnlineTotalCount = data.OnlineTotal;
                 ZonePeerCount = nextMap.Count;
                 PartyPeerCount = nextParty.Count;
+                PeersGeneration++;
                 IsConnected = true;
                 LastError = string.Empty;
             }

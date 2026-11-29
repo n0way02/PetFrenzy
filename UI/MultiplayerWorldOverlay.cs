@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
@@ -14,9 +15,18 @@ namespace PetFrenzy.UI;
 /// <summary>
 /// Renders other PetFrenzy players' companions in world space (Above Nameplate, Above Head, or Near Shoulder)
 /// using FFXIV's native GetNamePlateWorldPosition / GetHeight + screen-space pixel anchoring so zoom NEVER drifts.
+/// Optimized with a 300ms ObjectTable -> RemotePetPeer cache, zero per-frame string allocations,
+/// distance-sorted cap, and batched single-clip fullscreen drawing.
 /// </summary>
 public sealed class MultiplayerWorldOverlay
 {
+    private const long CacheRefreshIntervalMs = 300;
+
+    private readonly List<(uint EntityId, RemotePetPeer Peer, float DistSq)> cachedTargets = new(32);
+    private readonly Dictionary<uint, IPlayerCharacter> visiblePlayersById = new(32);
+    private long lastCacheRefreshMs;
+    private int lastPeersGeneration = -1;
+
     public void Draw()
     {
         var cfg = Plugin.Config;
@@ -24,6 +34,12 @@ public sealed class MultiplayerWorldOverlay
             return;
         if (!Plugin.ClientState.IsLoggedIn)
             return;
+
+        // Instant zero-cost exit when no other PetFrenzy players are in this zone!
+        var mp = Plugin.Multiplayer;
+        if (mp.ZonePeerCount <= 0)
+            return;
+
         if (cfg.HideHudInCutscene &&
             (Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Plugin.Condition[ConditionFlag.WatchingCutscene]))
             return;
@@ -33,6 +49,21 @@ public sealed class MultiplayerWorldOverlay
 
         var localPos = local.Position;
         var maxDistSq = cfg.MultiplayerWorldMaxDistance * cfg.MultiplayerWorldMaxDistance;
+        var maxPets = Math.Clamp(cfg.MultiplayerWorldMaxPets, 4, 30);
+        var now = Environment.TickCount64;
+
+        // Refresh ObjectTable -> RemotePetPeer matching only every ~300ms (or when new sync data arrives)
+        var peersGen = mp.PeersGeneration;
+        if (now - lastCacheRefreshMs >= CacheRefreshIntervalMs || peersGen != lastPeersGeneration)
+        {
+            lastCacheRefreshMs = now;
+            lastPeersGeneration = peersGen;
+            RebuildVisibleCache(local.EntityId, localPos, maxDistSq, maxPets, cfg, mp);
+        }
+
+        if (cachedTargets.Count == 0)
+            return;
+
         var scale = Math.Clamp(cfg.MultiplayerWorldPetScale, 0.30f, 1.00f);
         var uiScale = ImGuiHelpers.GlobalScale;
         var baseSizePx = 88f * scale * uiScale;
@@ -41,19 +72,10 @@ public sealed class MultiplayerWorldOverlay
         var dl = ImGui.GetBackgroundDrawList();
         var animTime = Plugin.Sim.AnimTimeSec;
 
-        foreach (var obj in Plugin.ObjectTable)
+        for (var i = 0; i < cachedTargets.Count; i++)
         {
-            if (obj is not IPlayerCharacter pc) continue;
-            if (pc.EntityId == local.EntityId) continue;
-
-            var key = PetMultiplayerService.MakePlayerKey(pc.Name.TextValue, pc.HomeWorld.RowId);
-            if (string.IsNullOrEmpty(key)) continue;
-
-            if (!Plugin.Multiplayer.TryGetPeer(key, out var peer))
-                continue;
-
-            // Avoid duplicating party members when Party Pet HUD is active (configurable)
-            if (peer.IsParty && cfg.MultiplayerShowPartyPets && cfg.MultiplayerHideWorldPetForParty)
+            var (entityId, peer, _) = cachedTargets[i];
+            if (!visiblePlayersById.TryGetValue(entityId, out var pc) || !pc.IsValid())
                 continue;
 
             var distSq = Vector3.DistanceSquared(localPos, pc.Position);
@@ -99,6 +121,7 @@ public sealed class MultiplayerWorldOverlay
             var weaponStyle = peer.ShowWeapon ? peer.Job.Weapon : JobWeaponStyle.None;
             var minPos = new Vector2(screenPos.X - sizePx * 0.5f, anchorY - sizePx * 0.88f);
 
+            // BackgroundDrawList is already fullscreen -> unclipFullScreen: false batches all world pets into 1 GPU draw call!
             PetCanvasRenderer.DrawPetInDrawList(
                 dl,
                 minPos,
@@ -109,7 +132,8 @@ public sealed class MultiplayerWorldOverlay
                 sizePx,
                 weaponStyle,
                 liveWeaponDrawn,
-                hovered: false);
+                hovered: false,
+                unclipFullScreen: false);
 
             // Optional mini speech bubble above the remote pet (off by default)
             if (cfg.MultiplayerShowRemoteSpeechBubbles && !string.IsNullOrEmpty(peer.SpeechBubble) && dist < 24f)
@@ -141,6 +165,39 @@ public sealed class MultiplayerWorldOverlay
         }
     }
 
+    private void RebuildVisibleCache(uint localEntityId, Vector3 localPos, float maxDistSq, int maxPets, Configuration cfg, PetMultiplayerService mp)
+    {
+        cachedTargets.Clear();
+        visiblePlayersById.Clear();
+
+        foreach (var obj in Plugin.ObjectTable)
+        {
+            if (obj is not IPlayerCharacter pc) continue;
+            if (pc.EntityId == localEntityId) continue;
+
+            var distSq = Vector3.DistanceSquared(localPos, pc.Position);
+            if (distSq > maxDistSq) continue;
+
+            var key = PetMultiplayerService.MakePlayerKey(pc.Name.TextValue, pc.HomeWorld.RowId);
+            if (string.IsNullOrEmpty(key)) continue;
+
+            if (!mp.TryGetPeer(key, out var peer))
+                continue;
+
+            if (peer.IsParty && cfg.MultiplayerShowPartyPets && cfg.MultiplayerHideWorldPetForParty)
+                continue;
+
+            cachedTargets.Add((pc.EntityId, peer, distSq));
+            visiblePlayersById[pc.EntityId] = pc;
+        }
+
+        if (cachedTargets.Count > maxPets)
+        {
+            cachedTargets.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
+            cachedTargets.RemoveRange(maxPets, cachedTargets.Count - maxPets);
+        }
+    }
+
     private static unsafe Vector3 ComputeAnchorWorldPos(IPlayerCharacter pc, int anchorMode)
     {
         var basePos = pc.Position;
@@ -157,7 +214,6 @@ public sealed class MultiplayerWorldOverlay
 
                 if (anchorMode == 0)
                 {
-                    // FFXIV's exact native nameplate 3D anchor (automatically handles race height, mounts, sitting, etc.!)
                     FFXIVClientStructs.FFXIV.Common.Math.Vector3 npPos = default;
                     go->GetNamePlateWorldPosition(&npPos);
                     if (npPos.Y != 0f || npPos.X != 0f || npPos.Z != 0f)
@@ -168,7 +224,6 @@ public sealed class MultiplayerWorldOverlay
 
         if (anchorMode == 2)
         {
-            // Near Shoulder: float beside the character's right shoulder in 3D space
             var rot = pc.Rotation;
             var rightX = MathF.Cos(rot);
             var rightZ = -MathF.Sin(rot);
@@ -178,7 +233,6 @@ public sealed class MultiplayerWorldOverlay
                 basePos.Z + rightZ * 0.44f);
         }
 
-        // Above Head (or fallback for Above Nameplate): exact top of model head
         return new Vector3(basePos.X, basePos.Y + modelHeight, basePos.Z);
     }
 }

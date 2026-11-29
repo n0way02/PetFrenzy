@@ -63,7 +63,8 @@ public static class PetCanvasRenderer
         float sizePx,
         JobWeaponStyle weaponStyle = JobWeaponStyle.None,
         bool isWeaponDrawn = false,
-        bool hovered = false)
+        bool hovered = false,
+        bool unclipFullScreen = true)
     {
         var center = min + new Vector2(sizePx * 0.5f, sizePx * 0.56f);
         var s = sizePx / 120f;
@@ -135,21 +136,17 @@ public static class PetCanvasRenderer
 
         var petCenter = center + new Vector2(shakeX, bobY);
 
-        // Draw sheathed weapon on back (or floating Nouliths) BEHIND the pet body (unclipped so big weapons stand out!)
-        if (weaponStyle != JobWeaponStyle.None)
-        {
+        // Single clip-rect switch per pet (0 switches in BackgroundDrawList) to prevent GPU draw-call batch splitting!
+        if (unclipFullScreen)
             dl.PushClipRectFullScreen();
+
+        // Draw sheathed weapon on back (or floating Nouliths) BEHIND the pet body
+        if (weaponStyle != JobWeaponStyle.None)
             JobWeaponRenderer.DrawBack(dl, petCenter, ps, weaponStyle, pet.EquippedWeaponSkin, isWeaponDrawn, timeSec);
-            dl.PopClipRect();
-        }
 
         // Draw back-layer outfits (Capes, Robe Mantle, Seraph Wings, Astral Dragon Wings) BEHIND pet body!
         if (pet.EquippedOutfit is PetOutfit.HeroCape or PetOutfit.ArchmageRobe or PetOutfit.SeraphWings or PetOutfit.AstralWings)
-        {
-            dl.PushClipRectFullScreen();
             DrawOutfitBack(dl, petCenter, ps, pet.Species, pet.EquippedOutfit, timeSec);
-            dl.PopClipRect();
-        }
 
         var (defBody, defAccent, defDetail) = PetStateData.DefaultPaletteFor(pet.Species);
         var cBody = Theme.ColU32(pet.UseCustomColors ? pet.CustomBodyColor : defBody);
@@ -171,45 +168,30 @@ public static class PetCanvasRenderer
                 DrawNamazu(dl, petCenter, ps, mood, timeSec, cBody, cAccent, cDetail);
                 break;
             case PetSpecies.FluffyKitty:
-                dl.PushClipRectFullScreen();
                 DrawFluffyKitty(dl, petCenter, ps, mood, timeSec, cBody, cAccent, cDetail);
-                dl.PopClipRect();
                 break;
             case PetSpecies.ShepherdDog:
-                dl.PushClipRectFullScreen();
                 DrawShepherdDog(dl, petCenter, ps, mood, timeSec, cBody, cAccent, cDetail);
-                dl.PopClipRect();
                 break;
             case PetSpecies.Deviruchi:
-                dl.PushClipRectFullScreen();
                 DrawDeviruchi(dl, petCenter, ps, mood, timeSec, cBody, cAccent, cDetail, showTrident: weaponStyle == JobWeaponStyle.None || !isWeaponDrawn);
-                dl.PopClipRect();
                 break;
         }
 
         // Draw front-layer outfits (Scarf, Red Necktie, Tuxedo, Hero Clasp, Knight Armor, Archmage Robe) ON pet body!
         if (pet.EquippedOutfit is PetOutfit.CozyScarf or PetOutfit.RedNecktie or PetOutfit.DapperTux or PetOutfit.HeroCape or PetOutfit.KnightArmor or PetOutfit.ArchmageRobe)
-        {
-            dl.PushClipRectFullScreen();
             DrawOutfitFront(dl, petCenter, ps, pet.Species, pet.EquippedOutfit, timeSec);
-            dl.PopClipRect();
-        }
 
         // Draw equipped hat / accessory on top of head
         if (pet.EquippedAccessory != PetAccessory.None)
-        {
-            dl.PushClipRectFullScreen();
             DrawAccessory(dl, petCenter, ps, pet.Species, pet.EquippedAccessory, timeSec);
-            dl.PopClipRect();
-        }
 
         // Draw unsheathed combat weapon or active craft/gather tool IN FRONT of the pet!
         if (weaponStyle != JobWeaponStyle.None)
-        {
-            dl.PushClipRectFullScreen();
             JobWeaponRenderer.DrawFront(dl, petCenter, ps, weaponStyle, pet.EquippedWeaponSkin, isWeaponDrawn, timeSec);
+
+        if (unclipFullScreen)
             dl.PopClipRect();
-        }
 
         // Draw mood particles (hearts, Zzz, confetti, tears, sweat)
         DrawMoodParticles(dl, petCenter, s, mood, timeSec);

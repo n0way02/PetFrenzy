@@ -1637,6 +1637,12 @@ public sealed class DashboardWindow : Window
                         L.T("Max visible distance", "Distância máxima visível"), ref wDist, 10f, 75f, "%.0f yalms"))
                     { cfg.MultiplayerWorldMaxDistance = wDist; cfg.Save(); }
 
+                    var wMaxPets = (float)cfg.MultiplayerWorldMaxPets;
+                    if (UiControls.SettingSliderRow("mp_wmaxpets",
+                        L.T("Max nearby pets shown (FPS)", "Máx. de pets na área (FPS)"), ref wMaxPets, 4f, 30f, "%.0f",
+                        L.T("Limits how many nearby players' pets are rendered at once in crowded cities.", "Limita quantos pets de jogadores próximos são desenhados ao mesmo tempo em cidades cheias.")))
+                    { cfg.MultiplayerWorldMaxPets = (int)MathF.Round(wMaxPets); cfg.Save(); }
+
                     var wLabels = cfg.MultiplayerShowWorldPetLabels;
                     if (UiControls.SettingToggleRow("mp_wlabels",
                         L.T("Show pet name & level under nearby pets", "Mostrar nome e nível abaixo dos pets na área"), ref wLabels))

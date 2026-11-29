@@ -142,15 +142,17 @@ public sealed class ChangelogWindow : Window
                     "• Clique no pet de qualquer amigo no HUD da Party ou na aba 'Social & Boss' para dar carinho ao vivo, ou presenteie Nozes Kupo e Poções de Energia (até acorda pets hibernando!)."));
             }
 
-            using (UiCard.Begin(L.T("◆ UI Polish & Improvements", "◆ Melhorias de Interface & Polimento")))
+            using (UiCard.Begin(L.T("◆ Performance, UI Polish & Improvements", "◆ Performance (FPS), Interface & Polimento")))
             {
                 UiControls.TextWrappedColored(Theme.TextLight, L.T(
+                    "• Major FPS boost in crowded cities: batched GPU draw calls (-80%+), 300ms ObjectTable cache, zero per-frame allocations, 4Hz simulation & new 'Max nearby pets (FPS)' slider!\n" +
                     "• Redesigned Egg Nursery grid (max 4 companions per row with larger centered previews!).\n" +
                     "• Sleek custom RPG HP, Limit Break & Boss Cast banners in both the Floating Arena HUD and Dashboard.\n" +
-                    "• Automatic 'What's New' Changelog popup on updates, live Pet speech-bubble alerts when a new version is out, & improved Tutorial with auto-scrolling spotlights!",
+                    "• Automatic 'What's New' Changelog popup on updates (with opt-out checkbox), live Pet speech-bubble alerts when a new version is out, & improved Tutorial with auto-scrolling spotlights!",
+                    "• Grande otimização de FPS em cidades cheias: draw calls da GPU unificados (-80%+), cache de 300ms do ObjectTable, zero alocações por frame, simulação a 4Hz e novo slider 'Máx. de pets na área (FPS)'!\n" +
                     "• Nova grade da Chocadeira (máximo 4 pets por linha com previews maiores e centralizados!).\n" +
                     "• Barras RPG redesenhadas de HP, Limit Break e Cast do Boss tanto na HUD flutuante quanto no Painel.\n" +
-                    "• Popup automático de Novidades ao atualizar, aviso no balão de fala do Pet quando sair versão nova e Tutorial atualizado com auto-scroll inteligente!"));
+                    "• Popup automático de Novidades ao atualizar (com opção de desativar), aviso no balão de fala do Pet quando sair versão nova e Tutorial atualizado com auto-scroll inteligente!"));
             }
 
             ImGui.EndChild();
