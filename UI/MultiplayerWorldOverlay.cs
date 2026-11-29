@@ -22,10 +22,12 @@ public sealed class MultiplayerWorldOverlay
 {
     private const long CacheRefreshIntervalMs = 300;
 
-    private readonly List<(uint EntityId, RemotePetPeer Peer, float DistSq)> cachedTargets = new(32);
-    private readonly Dictionary<uint, IPlayerCharacter> visiblePlayersById = new(32);
+    // NEVER cache IPlayerCharacter references across frames (native GameObject* memory can be freed when a player zones/enters an instance!).
+    // Store only (ObjectTableIndex, EntityId, Peer, DistSq) and resolve live via O(1) Plugin.ObjectTable[index] each frame.
+    private readonly List<(int ObjIndex, uint EntityId, RemotePetPeer Peer, float DistSq)> cachedTargets = new(32);
     private long lastCacheRefreshMs;
     private int lastPeersGeneration = -1;
+    private uint lastTerritoryId;
 
     public void Draw()
     {
@@ -33,12 +35,18 @@ public sealed class MultiplayerWorldOverlay
         if (!cfg.MultiplayerEnabled || !cfg.MultiplayerShowWorldPets)
             return;
         if (!Plugin.ClientState.IsLoggedIn)
+        {
+            cachedTargets.Clear();
             return;
+        }
 
         // Instant zero-cost exit when no other PetFrenzy players are in this zone!
         var mp = Plugin.Multiplayer;
         if (mp.ZonePeerCount <= 0)
+        {
+            cachedTargets.Clear();
             return;
+        }
 
         if (cfg.HideHudInCutscene &&
             (Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent] || Plugin.Condition[ConditionFlag.WatchingCutscene]))
@@ -51,11 +59,13 @@ public sealed class MultiplayerWorldOverlay
         var maxDistSq = cfg.MultiplayerWorldMaxDistance * cfg.MultiplayerWorldMaxDistance;
         var maxPets = Math.Clamp(cfg.MultiplayerWorldMaxPets, 4, 30);
         var now = Environment.TickCount64;
+        var territoryId = Plugin.ClientState.TerritoryType;
 
-        // Refresh ObjectTable -> RemotePetPeer matching only every ~300ms (or when new sync data arrives)
+        // Refresh ObjectTable index -> RemotePetPeer matching every ~300ms (or on territory / sync change)
         var peersGen = mp.PeersGeneration;
-        if (now - lastCacheRefreshMs >= CacheRefreshIntervalMs || peersGen != lastPeersGeneration)
+        if (territoryId != lastTerritoryId || now - lastCacheRefreshMs >= CacheRefreshIntervalMs || peersGen != lastPeersGeneration)
         {
+            lastTerritoryId = territoryId;
             lastCacheRefreshMs = now;
             lastPeersGeneration = peersGen;
             RebuildVisibleCache(local.EntityId, localPos, maxDistSq, maxPets, cfg, mp);
@@ -71,11 +81,16 @@ public sealed class MultiplayerWorldOverlay
         var fineOffsetY = Math.Clamp(cfg.MultiplayerWorldPetOffsetY, -80f, 80f) * uiScale;
         var dl = ImGui.GetBackgroundDrawList();
         var animTime = Plugin.Sim.AnimTimeSec;
+        var objTableLen = Plugin.ObjectTable.Length;
 
         for (var i = 0; i < cachedTargets.Count; i++)
         {
-            var (entityId, peer, _) = cachedTargets[i];
-            if (!visiblePlayersById.TryGetValue(entityId, out var pc) || !pc.IsValid())
+            var (objIdx, entityId, peer, _) = cachedTargets[i];
+            if ((uint)objIdx >= (uint)objTableLen) continue;
+
+            // Live O(1) lookup from Dalamud's ObjectTable — guaranteed safe if the player just zoned into an instance!
+            var obj = Plugin.ObjectTable[objIdx];
+            if (obj is not IPlayerCharacter pc || pc.EntityId != entityId || pc.Address == nint.Zero)
                 continue;
 
             var distSq = Vector3.DistanceSquared(localPos, pc.Position);
@@ -168,11 +183,12 @@ public sealed class MultiplayerWorldOverlay
     private void RebuildVisibleCache(uint localEntityId, Vector3 localPos, float maxDistSq, int maxPets, Configuration cfg, PetMultiplayerService mp)
     {
         cachedTargets.Clear();
-        visiblePlayersById.Clear();
 
-        foreach (var obj in Plugin.ObjectTable)
+        var len = Plugin.ObjectTable.Length;
+        for (var idx = 0; idx < len; idx++)
         {
-            if (obj is not IPlayerCharacter pc) continue;
+            var obj = Plugin.ObjectTable[idx];
+            if (obj is not IPlayerCharacter pc || pc.Address == nint.Zero) continue;
             if (pc.EntityId == localEntityId) continue;
 
             var distSq = Vector3.DistanceSquared(localPos, pc.Position);
@@ -187,8 +203,7 @@ public sealed class MultiplayerWorldOverlay
             if (peer.IsParty && cfg.MultiplayerShowPartyPets && cfg.MultiplayerHideWorldPetForParty)
                 continue;
 
-            cachedTargets.Add((pc.EntityId, peer, distSq));
-            visiblePlayersById[pc.EntityId] = pc;
+            cachedTargets.Add((idx, pc.EntityId, peer, distSq));
         }
 
         if (cachedTargets.Count > maxPets)
