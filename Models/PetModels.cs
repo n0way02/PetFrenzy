@@ -54,6 +54,7 @@ public enum PetAccessory
     WitchHat = 9,
     DemonHorns = 10,
     CelestialDiadem = 11,
+    PoliceCap = 12,
 }
 
 public readonly record struct FoodItem(

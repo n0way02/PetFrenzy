@@ -992,6 +992,55 @@ public static class PetCanvasRenderer
                 }
                 break;
             }
+            case PetAccessory.PoliceCap:
+            {
+                var navy = Theme.Rgba(0.10f, 0.17f, 0.36f);
+                var navyLight = Theme.Rgba(0.18f, 0.28f, 0.54f);
+                var visor = Theme.Rgba(0.05f, 0.07f, 0.14f);
+                var gold = Theme.ColU32(Theme.YellowMain);
+
+                // Flared peaked crown (classic octagonal officer cap silhouette)
+                var cLTop = headTop + new Vector2(-18f * s, -15f * s);
+                var cMidTop = headTop + new Vector2(0, -18.5f * s);
+                var cRTop = headTop + new Vector2(18f * s, -15f * s);
+                var cLBot = headTop + new Vector2(-14f * s, -3f * s);
+                var cRBot = headTop + new Vector2(14f * s, -3f * s);
+
+                dl.AddQuadFilled(cLTop, cRTop, cRBot, cLBot, navy);
+                dl.AddTriangleFilled(cLTop, cMidTop, cRTop, navyLight);
+                dl.AddLine(cLTop, cMidTop, outline, 1.8f * s);
+                dl.AddLine(cMidTop, cRTop, outline, 1.8f * s);
+                dl.AddLine(cLTop, cLBot, outline, 1.8f * s);
+                dl.AddLine(cRTop, cRBot, outline, 1.8f * s);
+
+                // Dark band + golden officer chin-strap cord
+                dl.AddRectFilled(headTop + new Vector2(-14.5f * s, -4.5f * s), headTop + new Vector2(14.5f * s, 0.5f * s), visor, 1.5f * s);
+                dl.AddLine(headTop + new Vector2(-13.5f * s, -2.2f * s), headTop + new Vector2(13.5f * s, -2.2f * s), gold, 2.0f * s);
+                dl.AddCircleFilled(headTop + new Vector2(-13f * s, -2.2f * s), 1.6f * s, gold);
+                dl.AddCircleFilled(headTop + new Vector2(13f * s, -2.2f * s), 1.6f * s, gold);
+
+                // Glossy curved front visor / brim
+                dl.AddEllipseFilled(headTop + new Vector2(0, 1.5f * s), new Vector2(17.5f * s, 4.2f * s), visor);
+                dl.AddEllipse(headTop + new Vector2(0, 1.5f * s), new Vector2(17.5f * s, 4.2f * s), outline, 0f, 20, 1.5f * s);
+                dl.AddLine(headTop + new Vector2(-10f * s, 0.8f * s), headTop + new Vector2(-2f * s, 1.8f * s), Theme.Rgba(0.55f, 0.68f, 0.92f, 0.55f), 1.4f * s);
+
+                // Gleaming golden police shield badge centered on the front!
+                var bCenter = headTop + new Vector2(0, -10.0f * s);
+                dl.AddQuadFilled(
+                    bCenter + new Vector2(0, -4.6f * s),
+                    bCenter + new Vector2(4.2f * s, -1.2f * s),
+                    bCenter + new Vector2(0, 4.4f * s),
+                    bCenter + new Vector2(-4.2f * s, -1.2f * s),
+                    gold);
+                dl.AddQuad(
+                    bCenter + new Vector2(0, -4.6f * s),
+                    bCenter + new Vector2(4.2f * s, -1.2f * s),
+                    bCenter + new Vector2(0, 4.4f * s),
+                    bCenter + new Vector2(-4.2f * s, -1.2f * s),
+                    outline, 1.2f * s);
+                dl.AddCircleFilled(bCenter + new Vector2(0, -0.5f * s), 1.4f * s, Theme.Rgba(0.20f, 0.62f, 1.0f));
+                break;
+            }
         }
     }
 

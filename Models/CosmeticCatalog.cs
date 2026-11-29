@@ -40,6 +40,7 @@ public static class CosmeticCatalog
         new(PetAccessory.CuteBow,         "Cute Ribbon Bow",       "Laço Fofo",             5,    300),
         new(PetAccessory.Sunglasses,      "Cool Shades",           "Óculos Escuros",        10,   550),
         new(PetAccessory.Bandana,         "Adventurer Bandana",    "Bandana Aventureiro",   15,   800),
+        new(PetAccessory.PoliceCap,       "Police Officer Cap",    "Quepe de Policial",     15,   850),
         new(PetAccessory.PartyHat,        "Party Hat",             "Chapéu de Festa",       20,   1100),
         new(PetAccessory.ChefHat,         "Master Chef Toque",     "Chapéu de Chef",        30,   1600),
         new(PetAccessory.WitchHat,        "Arcane Witch Hat",      "Chapéu de Bruxa",       40,   2200),

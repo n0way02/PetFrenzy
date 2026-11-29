@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -8,26 +9,118 @@ using PetFrenzy.Services;
 namespace PetFrenzy.UI;
 
 /// <summary>
-/// "What's New" Changelog popup displayed once automatically whenever PetFrenzy updates to a new version
-/// (similar to RotationSolver Reborn), and re-openable anytime from the About tab.
+/// Sleek RotationSolver-inspired "Update Notes / Changelog" modal with a live animated PetFrenzy
+/// hero banner, version/update badges, Changelog + Credits tabs, collapsible version accordions,
+/// opt-out checkbox, and centered pill dismiss button.
 /// </summary>
 public sealed class ChangelogWindow : Window
 {
-    private static readonly PetStateData DeviruchiPreview = new()
-    {
-        Species = PetSpecies.Deviruchi,
-        Name = "Devi",
-        IsHatched = true,
-        Level = 50,
-    };
+    private sealed record ChangeCategory(string Icon, string TitleEn, string TitlePt, Vector4 Tint, string[] ItemsEn, string[] ItemsPt);
+    private sealed record ReleaseEntry(string Version, string TitleEn, string TitlePt, string DateEn, string DatePt, bool IsNew, ChangeCategory[] Categories);
 
+    private static readonly ReleaseEntry[] Releases =
+    [
+        new(
+            Version: "1.1.1.7",
+            TitleEn: "Police Cap & New Update Notes",
+            TitlePt: "Quepe de Policial & Novo Changelog",
+            DateEn: "Nov 29, 2026",
+            DatePt: "29 Nov, 2026",
+            IsNew: true,
+            Categories:
+            [
+                new("★", "New Features", "Novidades", new Vector4(0.39f, 0.16f, 0.78f, 0.40f),
+                    [
+                        "Added the Police Officer Cap hat in the Shop (Lv. 15 — 850 Coins) with golden badge & visor!",
+                        "Redesigned the Update Notes window with a live animated hero banner, collapsible version history & Credits tab.",
+                    ],
+                    [
+                        "Adicionado o chapéu Quepe de Policial na Loja (Lv. 15 — 850 Moedas) com distintivo dourado e viseira!",
+                        "Janela de Notas de Atualização redesenhada com banner animado ao vivo, histórico expansível por versão e aba Créditos.",
+                    ]),
+            ]),
+
+        new(
+            Version: "1.1.1.6",
+            TitleEn: "Instance Crash Hotfix",
+            TitlePt: "Correção de Crash em Instâncias",
+            DateEn: "Nov 29, 2026",
+            DatePt: "29 Nov, 2026",
+            IsNew: true,
+            Categories:
+            [
+                new("!", "Fixes", "Correções", new Vector4(0.68f, 0.16f, 0.24f, 0.42f),
+                    [
+                        "Fixed a crash when a nearby PetFrenzy player zoned out or entered an instance (live O(1) ObjectTable index lookup).",
+                        "Kept 100% of the v1.1.1.5 FPS improvements with zero dangling native pointers.",
+                    ],
+                    [
+                        "Corrigido crash quando um jogador próximo com PetFrenzy saía da área ou entrava em instância (lookup ao vivo O(1) no ObjectTable).",
+                        "Mantidos 100% dos ganhos de FPS da v1.1.1.5 sem nenhum ponteiro nativo em cache.",
+                    ]),
+            ]),
+
+        new(
+            Version: "1.1.1.5",
+            TitleEn: "Major FPS & Performance Boost",
+            TitlePt: "Grande Otimização de FPS",
+            DateEn: "Nov 28, 2026",
+            DatePt: "28 Nov, 2026",
+            IsNew: false,
+            Categories:
+            [
+                new("◆", "Performance", "Performance", new Vector4(0.14f, 0.50f, 0.42f, 0.42f),
+                    [
+                        "Batched GPU draw calls (-80%+) by unifying fullscreen clip-rect switches per pet.",
+                        "Added 300ms ObjectTable cache and configurable 'Max nearby pets shown (FPS)' slider (default 12) for crowded cities.",
+                        "Eliminated per-frame string/list allocations and throttled background simulation to 4 Hz while keeping 60-144 FPS animations.",
+                    ],
+                    [
+                        "Unificação de draw calls na GPU (-80%+) reduzindo trocas de clip-rect por pet.",
+                        "Cache de 300ms do ObjectTable + novo slider 'Máx. de pets na área (FPS)' (padrão 12) para cidades cheias.",
+                        "Eliminadas alocações por frame e simulação de fundo otimizada para 4 Hz mantendo animações a 60-144 FPS.",
+                    ]),
+            ]),
+
+        new(
+            Version: "1.1.1.0",
+            TitleEn: "Deviruchi & 8-Player Co-op Mini-Bosses",
+            TitlePt: "Deviruchi & Mini-Bosses Co-op (8 Jogadores)",
+            DateEn: "Nov 27, 2026",
+            DatePt: "27 Nov, 2026",
+            IsNew: false,
+            Categories:
+            [
+                new("★", "New Features", "Novidades", new Vector4(0.39f, 0.16f, 0.78f, 0.40f),
+                    [
+                        "New companion: Deviruchi (with flapping bat wings, spade tail, little trident & 'Dark Trident Pierce' special)!",
+                        "8-Player Co-op Mini-Boss Arena (Lv.20 Jumbo Cactuar, Lv.45 King Moggle Mog, Lv.70 King Behemoth, Lv.95 Ultima Chibi).",
+                        "Level-scaled Pet Party HP, telegraphed Boss Casts, + Heal & Shield skill, Shared FFXIV Limit Break & Zone Invites via Pet Speech Bubbles!",
+                        "Live Petting & Gifting friends' pets, 4-per-row Egg Nursery grid, and Pet speech-bubble alerts for new plugin updates.",
+                    ],
+                    [
+                        "Novo mascote: Deviruchi (com asinhas de morcego, cauda de diabinho, tridente e especial 'Tridente Sombrio')!",
+                        "Arena de Mini-Bosses Co-op até 8 jogadores (Lv.20 Cactuar Gigante, Lv.45 Rei Moggle Mog, Lv.70 Rei Behemoth, Lv.95 Ultima Chibi).",
+                        "HP dos Pets escalável por nível, Casts do Boss, skill + Cura & Escudo, Limit Break compartilhado e Convites na Área via balão do Pet!",
+                        "Carinhos e Presentes ao vivo nos pets dos amigos, Chocadeira em 4 por linha e aviso de novas versões no balão do Pet.",
+                    ]),
+            ]),
+    ];
+
+    private static readonly PetStateData BannerCarby = new() { Species = PetSpecies.Carbuncle, IsHatched = true, Level = 50 };
+    private static readonly PetStateData BannerMilly = new() { Species = PetSpecies.FluffyKitty, IsHatched = true, Level = 100 };
+    private static readonly PetStateData BannerCopDog = new() { Species = PetSpecies.ShepherdDog, IsHatched = true, Level = 50, EquippedAccessory = PetAccessory.PoliceCap, EquippedOutfit = PetOutfit.RedNecktie };
+    private static readonly PetStateData BannerDevi = new() { Species = PetSpecies.Deviruchi, IsHatched = true, Level = 50 };
+
+    private readonly HashSet<string> expandedVersions = new(StringComparer.Ordinal) { Releases[0].Version };
+    private int activeTab; // 0 = Changelog, 1 = Credits
     private int resetScrollFrames;
 
     public ChangelogWindow()
-        : base($"PetFrenzy — What's New (v{Plugin.CurrentVersion})###PetFrenzyChangelog",
-            ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
+        : base($"PetFrenzy — Update Notes###PetFrenzyChangelog",
+            ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
-        Size = new Vector2(560f, 560f);
+        Size = new Vector2(560f, 600f);
         SizeCondition = ImGuiCond.Always;
         IsOpen = false;
     }
@@ -35,6 +128,14 @@ public sealed class ChangelogWindow : Window
     public override void OnOpen()
     {
         resetScrollFrames = 2;
+        activeTab = 0;
+        expandedVersions.Clear();
+        expandedVersions.Add(Releases[0].Version);
+    }
+
+    public override void OnClose()
+    {
+        MarkSeen();
     }
 
     public override void PreDraw()
@@ -42,11 +143,6 @@ public sealed class ChangelogWindow : Window
         var vp = ImGui.GetMainViewport();
         var center = vp.WorkPos + vp.WorkSize * 0.5f;
         ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-    }
-
-    public override void OnClose()
-    {
-        MarkSeen();
     }
 
     public static void MarkSeen()
@@ -63,126 +159,350 @@ public sealed class ChangelogWindow : Window
     {
         var cfg = Plugin.Config;
         var sim = Plugin.Sim;
+        var t = sim.AnimTimeSec;
+
         var pushedColors = Theme.PushTheme();
         var pushedVars = Theme.PushStyleVars();
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 14f);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, new Vector4(0.075f, 0.020f, 0.140f, 0.98f));
+        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.58f, 0.34f, 0.94f, 0.65f));
 
         try
         {
-            var availW = ImGui.GetContentRegionAvail().X;
+            var winW = ImGui.GetWindowSize().X;
+            var dl = ImGui.GetWindowDrawList();
 
-            // ── Header with live animated Deviruchi preview + Version badge + EN/PT toggle ──
-            PetCanvasRenderer.DrawPetCanvas("##ChgDevi", DeviruchiPreview, PetMood.Happy, sim.AnimTimeSec, 0f, 64f, interactive: false);
-            ImGui.SameLine(0, 12f);
+            // ── 1. TOP COSMIC ANIMATED HERO BANNER (RSR-style full-bleed header!) ──
+            const float bannerH = 132f;
+            var bMin = ImGui.GetCursorScreenPos();
+            var bMax = bMin + new Vector2(winW, bannerH);
 
-            ImGui.BeginGroup();
-            ImGui.TextColored(Theme.YellowMain, L.T(
-                $"★ PetFrenzy Updated to v{Plugin.CurrentVersion}!",
-                $"★ PetFrenzy Atualizado para v{Plugin.CurrentVersion}!"));
-            ImGui.TextColored(Theme.TextMuted, L.T(
-                "Here is everything new in this update:",
-                "Confira todas as novidades desta atualização:"));
-            ImGui.Dummy(new Vector2(0, 2f));
-            if (ImGui.SmallButton(cfg.Language == "pt" ? "Switch to English (EN)" : "Mudar para Português (PT-BR)"))
+            // Multi-stop cosmic purple -> twilight magenta gradient backdrop
+            dl.AddRectFilledMultiColor(
+                bMin,
+                bMax,
+                Theme.Rgba(0.18f, 0.04f, 0.38f, 1f),
+                Theme.Rgba(0.32f, 0.08f, 0.52f, 1f),
+                Theme.Rgba(0.12f, 0.03f, 0.24f, 1f),
+                Theme.Rgba(0.08f, 0.02f, 0.16f, 1f));
+
+            // Decorative subtle cosmic rings + twinkling stars
+            dl.AddCircle(bMin + new Vector2(winW * 0.22f, bannerH * 0.45f), 58f, Theme.Rgba(1f, 0.90f, 0.25f, 0.12f), 32, 1.5f);
+            dl.AddCircle(bMin + new Vector2(winW * 0.74f, bannerH * 0.35f), 46f, Theme.Rgba(0.42f, 0.85f, 1.0f, 0.14f), 28, 1.4f);
+            for (var s = 0; s < 14; s++)
+            {
+                var sx = bMin.X + ((s * 83 + 29) % (int)(winW - 24)) + 12f;
+                var sy = bMin.Y + ((s * 47 + 15) % (int)(bannerH - 36)) + 10f;
+                var tw = 0.35f + 0.65f * MathF.Abs(MathF.Sin(t * 2.2f + s * 1.1f));
+                dl.AddCircleFilled(new Vector2(sx, sy), (s % 3 == 0 ? 2.2f : 1.4f), Theme.Rgba(1f, 0.95f, 0.60f, 0.65f * tw));
+            }
+
+            // 4 Live Animated Pets celebrating in the hero banner (featuring Police Cap Shepherd & Deviruchi!)
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(24f, 34f), BannerCarby, PetMood.Happy, t, 0f, 78f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(114f, 28f), BannerMilly, PetMood.Celebrating, t + 0.5f, 0f, 84f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(208f, 32f), BannerCopDog, PetMood.Cheering, t + 1.0f, 0f, 82f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(302f, 34f), BannerDevi, PetMood.Happy, t + 1.5f, 0f, 80f, unclipFullScreen: false);
+
+            // Bottom gradient fade into body + Stylized PETFRENZY brand mark on bottom-right
+            dl.AddRectFilledMultiColor(
+                new Vector2(bMin.X, bMax.Y - 36f),
+                bMax,
+                Theme.Rgba(0.075f, 0.020f, 0.140f, 0.00f),
+                Theme.Rgba(0.075f, 0.020f, 0.140f, 0.00f),
+                Theme.Rgba(0.075f, 0.020f, 0.140f, 0.98f),
+                Theme.Rgba(0.075f, 0.020f, 0.140f, 0.98f));
+
+            dl.AddText(new Vector2(bMax.X - 152f, bMax.Y - 38f), Theme.ColU32(Theme.YellowMain), "★ PETFRENZY");
+            dl.AddText(new Vector2(bMax.X - 152f, bMax.Y - 21f), Theme.Rgba(0.86f, 0.80f, 0.96f, 0.85f), "EORZEA TAMAGOTCHI");
+
+            // Top-right floating glass action pill (EN/PT | ♥ | ×) — just like RSR!
+            var pillW = 114f;
+            var pillH = 26f;
+            var pillMin = new Vector2(bMax.X - pillW - 12f, bMin.Y + 10f);
+            dl.AddRectFilled(pillMin, pillMin + new Vector2(pillW, pillH), Theme.Rgba(0.06f, 0.01f, 0.12f, 0.82f), 13f);
+            dl.AddRect(pillMin, pillMin + new Vector2(pillW, pillH), Theme.Rgba(1f, 1f, 1f, 0.18f), 13f);
+
+            ImGui.SetCursorScreenPos(pillMin + new Vector2(6f, 3f));
+            ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1f, 1f, 1f, 0.16f));
+            if (ImGui.SmallButton(cfg.Language == "pt" ? "PT##ChgLang" : "EN##ChgLang"))
             {
                 cfg.Language = cfg.Language == "pt" ? "en" : "pt";
                 cfg.Save();
             }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(L.T("Switch language (EN / PT-BR)", "Trocar idioma (EN / PT-BR)"));
+
+            ImGui.SameLine(0, 4f);
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.PinkAccent);
+            if (ImGui.SmallButton("♥##ChgKofi"))
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://ko-fi.com/n0way02") { UseShellExecute = true }); }
+                catch { /* ignore */ }
+            }
+            ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(L.T("Support on Ko-fi ♥", "Apoiar no Ko-fi ♥"));
+
+            ImGui.SameLine(0, 4f);
+            if (ImGui.SmallButton("×##ChgClose"))
+            {
+                MarkSeen();
+                IsOpen = false;
+            }
+            ImGui.PopStyleColor(2);
+
+            // Advance cursor cleanly below the hero banner
+            ImGui.SetCursorScreenPos(new Vector2(bMin.X, bMax.Y));
+            ImGui.Dummy(new Vector2(winW, 6f));
+
+            // ── 2. PLUGIN HEADER STRIP (Title + Update Notes + Version & Updates Pills) ──
+            const float sidePad = 16f;
+            var contentW = winW - sidePad * 2f;
+            ImGui.SetCursorPosX(sidePad);
+
+            var hdrStart = ImGui.GetCursorScreenPos();
+            ImGui.BeginGroup();
+            ImGui.TextColored(Theme.TextWhite, "PetFrenzy");
+            ImGui.SameLine(0, 8f);
+            ImGui.TextColored(Theme.PinkAccent, L.T("Update Notes", "Notas de Atualização"));
+            ImGui.TextColored(Theme.YellowMain, L.T("★ What's New", "★ Novidades"));
+            ImGui.SameLine(0, 8f);
+            ImGui.TextColored(Theme.TextMuted, L.T(Releases[0].TitleEn, Releases[0].TitlePt));
             ImGui.EndGroup();
 
-            ImGui.Spacing();
-            ImGui.Separator();
-            ImGui.Spacing();
+            // Right-aligned version pill + green updates badge (just like RSR!)
+            var verTxt = $"● v{Plugin.CurrentVersion}";
+            var newCount = 0;
+            foreach (var r in Releases) if (r.IsNew) newCount++;
+            var updTxt = L.T($"★ {newCount} new updates", $"★ {newCount} novidades");
+            var verW = ImGui.CalcTextSize(verTxt).X + 18f;
+            var updW = ImGui.CalcTextSize(updTxt).X + 18f;
+            var badgeH = 22f;
+            var rightEdge = hdrStart.X + contentW;
 
-            // ── Scrollable Changelog Cards (always starts scrolled to the very top on open!) ──
-            var scrollH = MathF.Max(140f, ImGui.GetContentRegionAvail().Y - 76f);
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-            ImGui.BeginChild("##ChangelogScroll", new Vector2(availW, scrollH), false);
+            var updMin = new Vector2(rightEdge - updW, hdrStart.Y + 4f);
+            dl.AddRectFilled(updMin, updMin + new Vector2(updW, badgeH), Theme.Rgba(0.14f, 0.56f, 0.32f, 0.90f), 11f);
+            dl.AddRect(updMin, updMin + new Vector2(updW, badgeH), Theme.Rgba(0.35f, 0.92f, 0.58f, 0.65f), 11f);
+            dl.AddText(updMin + new Vector2(9f, 3f), Theme.ColU32(Theme.TextWhite), updTxt);
+
+            var verMin = new Vector2(updMin.X - verW - 8f, hdrStart.Y + 4f);
+            dl.AddRectFilled(verMin, verMin + new Vector2(verW, badgeH), Theme.Rgba(0.24f, 0.08f, 0.42f, 0.95f), 11f);
+            dl.AddRect(verMin, verMin + new Vector2(verW, badgeH), Theme.Rgba(0.75f, 0.48f, 0.98f, 0.55f), 11f);
+            dl.AddText(verMin + new Vector2(9f, 3f), Theme.ColU32(Theme.YellowMain), verTxt);
+
+            ImGui.Dummy(new Vector2(0, 8f));
+
+            // ── 3. TWO-TAB UNDERLINE BAR (Changelog | Credits) ──
+            var tabOrigin = new Vector2(bMin.X + sidePad, ImGui.GetCursorScreenPos().Y);
+            var halfW = contentW * 0.5f;
+            const float tabH = 30f;
+
+            ImGui.SetCursorScreenPos(tabOrigin);
+            ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1f, 1f, 1f, 0.06f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(1f, 1f, 1f, 0.10f));
+
+            ImGui.PushStyleColor(ImGuiCol.Text, activeTab == 0 ? Theme.TextWhite : Theme.TextMuted);
+            if (ImGui.Button(L.T("≡  Changelog##TabChg", "≡  Changelog##TabChg"), new Vector2(halfW, tabH)))
+            {
+                activeTab = 0;
+                resetScrollFrames = 1;
+            }
             ImGui.PopStyleColor();
+
+            ImGui.SameLine(0, 0);
+            ImGui.PushStyleColor(ImGuiCol.Text, activeTab == 1 ? Theme.TextWhite : Theme.TextMuted);
+            if (ImGui.Button(L.T("♥  Credits##TabCred", "♥  Créditos##TabCred"), new Vector2(halfW, tabH)))
+            {
+                activeTab = 1;
+                resetScrollFrames = 1;
+            }
+            ImGui.PopStyleColor(4);
+
+            // Base divider line + active tab glowing accent underline
+            var lineY = tabOrigin.Y + tabH;
+            dl.AddLine(new Vector2(tabOrigin.X, lineY), new Vector2(tabOrigin.X + contentW, lineY), Theme.Rgba(1f, 1f, 1f, 0.12f), 1.0f);
+            var activeMinX = activeTab == 0 ? tabOrigin.X : tabOrigin.X + halfW;
+            dl.AddLine(new Vector2(activeMinX, lineY), new Vector2(activeMinX + halfW, lineY), Theme.ColU32(Theme.YellowMain), 2.5f);
+
+            ImGui.Dummy(new Vector2(0, 8f));
+
+            // ── 4. SCROLLABLE CONTENT AREA (Always opens scrolled cleanly to top!) ──
+            var footerReserve = 96f;
+            var scrollH = MathF.Max(140f, ImGui.GetContentRegionAvail().Y - footerReserve);
+            ImGui.SetCursorPosX(sidePad);
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            ImGui.BeginChild("##ChangelogScroll", new Vector2(contentW, scrollH), false);
+            ImGui.PopStyleColor();
+
             if (resetScrollFrames > 0)
             {
                 ImGui.SetScrollY(0f);
                 resetScrollFrames--;
             }
 
-            using (UiCard.Begin(L.T("★ New Companion: Deviruchi!", "★ Novo Mascote: Deviruchi!")))
-            {
-                UiControls.TextWrappedColored(Theme.TextLight, L.T(
-                    "• Adopt the adorable new Deviruchi imp in the Egg Nursery — complete with flapping bat wings, spade devil tail, glowing yellow eyes, cheeky grin, and its classic little trident!\n" +
-                    "• Fully compatible with all Hats, Outfits, Weapon Auras, Custom RGB Colors, and features the exclusive 'Dark Trident Pierce' Mini-Boss Special!",
-                    "• Adote o novo e fofinho Deviruchi na Chocadeira — com asinhas de morcego batendo, cauda de diabinho, olhos amarelos brilhantes, sorrisinho maroto e o tridente clássico!\n" +
-                    "• Totalmente compatível com todos os Chapéus, Roupas, Auras de Armas, Kit de Cores RGB e tem a skill especial exclusiva 'Tridente Sombrio' nos Mini-Bosses!"));
-            }
-
-            using (UiCard.Begin(L.T("◆ Co-op Mini-Boss Arena (Up to 8 Players!)", "◆ Arena de Mini-Boss Co-op (Até 8 Jogadores!)")))
-            {
-                UiControls.TextWrappedColored(Theme.TextLight, L.T(
-                    "• Battle 4 Level-Scaled Mini-Bosses in the 'Social & Boss' tab and on the live floating Battle Arena HUD: Lv.20 Jumbo Cactuar, Lv.45 King Moggle Mog, Lv.70 King Behemoth & Lv.95 Ultima Chibi!\n" +
-                    "• Up to 8 pets surround the boss and auto-attack live with weapons drawn while you time tactical skills: Burst (2.2x), Species Special (3.2x), and + Heal & Shield!\n" +
-                    "• Pet Party HP scales with every participating pet's Level. Watch for telegraphed Boss Casts (10,000 Needles!, Ultima!, etc.) and hit '+ Heal & Shield' to block 70% damage and avoid a Wipe!\n" +
-                    "• Shared FFXIV-style Party Limit Break (0% -> 100%): charges over time, from skills, and gets bonus charge when mitigating casts. Using it unleashes a 5.5x CRIT and spends the bar for everyone!",
-                    "• Enfrente 4 Mini-Bosses com Nível na aba 'Social & Boss' e na HUD de Arena ao vivo na tela: Lv.20 Cactuar Gigante, Lv.45 Rei Moggle Mog, Lv.70 Rei Behemoth e Lv.95 Ultima Chibi!\n" +
-                    "• Até 8 pets cercam o boss e atacam sozinhos com as armas sacadas enquanto você usa as skills táticas: Golpe (2.2x), Especial da Espécie (3.2x) e + Cura & Escudo!\n" +
-                    "• O HP dos Pets escala com o Nível de cada pet participante. Fique de olho nos Casts do Boss (10,000 Needles!, Ultima!, etc.) e use '+ Cura & Escudo' para reduzir 70% do dano e evitar Wipe!\n" +
-                    "• Limit Break compartilhado estilo FFXIV (0% -> 100%): carrega com o tempo, skills e ao bloquear casts. Quem usar solta um CRIT de 5.5x e gasta a barra para toda a party!"));
-            }
-
-            using (UiCard.Begin(L.T("★ Invite Nearby Players in Your Zone!", "★ Convide Jogadores da Mesma Área!")))
-            {
-                UiControls.TextWrappedColored(Theme.TextLight, L.T(
-                    "• Summoning a Mini-Boss with fewer than 8 party members? Check 'Invite nearby players in zone' (or click '+ Invite Zone Players' mid-fight)!\n" +
-                    "• Invited players receive an interactive speech bubble directly on their floating Pet with Accept / Decline buttons and can jump into the battle at any time!",
-                    "• Invocando um Mini-Boss com menos de 8 pessoas na party? Marque 'Convidar jogadores da área' (ou clique em '+ Convidar Jogadores da Área' no meio da luta)!\n" +
-                    "• Quem está na mesma área recebe um balão de fala interativo direto no Pet flutuante com Aceitar / Recusar e entra na luta na hora!"));
-            }
-
-            using (UiCard.Begin(L.T("♥ Live Petting & Gifting Friends", "♥ Carinhos e Presentes ao Vivo")))
-            {
-                UiControls.TextWrappedColored(Theme.TextLight, L.T(
-                    "• Click any friend's pet in the Party HUD or 'Social & Boss' tab to give live headpats, or gift them Kupo Nut Snacks & Energy Potions (even wakes up hibernating pets!).",
-                    "• Clique no pet de qualquer amigo no HUD da Party ou na aba 'Social & Boss' para dar carinho ao vivo, ou presenteie Nozes Kupo e Poções de Energia (até acorda pets hibernando!)."));
-            }
-
-            using (UiCard.Begin(L.T("◆ Performance, UI Polish & Improvements", "◆ Performance (FPS), Interface & Polimento")))
-            {
-                UiControls.TextWrappedColored(Theme.TextLight, L.T(
-                    "• Major FPS boost in crowded cities: batched GPU draw calls (-80%+), 300ms ObjectTable cache, zero per-frame allocations, 4Hz simulation & new 'Max nearby pets (FPS)' slider!\n" +
-                    "• Redesigned Egg Nursery grid (max 4 companions per row with larger centered previews!).\n" +
-                    "• Sleek custom RPG HP, Limit Break & Boss Cast banners in both the Floating Arena HUD and Dashboard.\n" +
-                    "• Automatic 'What's New' Changelog popup on updates (with opt-out checkbox), live Pet speech-bubble alerts when a new version is out, & improved Tutorial with auto-scrolling spotlights!",
-                    "• Grande otimização de FPS em cidades cheias: draw calls da GPU unificados (-80%+), cache de 300ms do ObjectTable, zero alocações por frame, simulação a 4Hz e novo slider 'Máx. de pets na área (FPS)'!\n" +
-                    "• Nova grade da Chocadeira (máximo 4 pets por linha com previews maiores e centralizados!).\n" +
-                    "• Barras RPG redesenhadas de HP, Limit Break e Cast do Boss tanto na HUD flutuante quanto no Painel.\n" +
-                    "• Popup automático de Novidades ao atualizar (com opção de desativar), aviso no balão de fala do Pet quando sair versão nova e Tutorial atualizado com auto-scroll inteligente!"));
-            }
+            if (activeTab == 0)
+                DrawChangelogAccordionList(ImGui.GetContentRegionAvail().X);
+            else
+                DrawCreditsTab(ImGui.GetContentRegionAvail().X, t);
 
             ImGui.EndChild();
 
-            // ── Opt-out checkbox + Bottom Dismiss Button ──
+            // ── 5. FOOTER: Opt-out checkbox + Centered RSR-style Pill Button ("✓ Got it!") ──
             ImGui.Dummy(new Vector2(0, 4f));
+            var optLabel = L.T(
+                "Don't show automatically on future updates##ChgOptOut",
+                "Não mostrar automaticamente nas próximas atualizações##ChgOptOut");
+            var optVisLabel = optLabel.Split("##")[0];
+            var optW = ImGui.CalcTextSize(optVisLabel).X + 28f;
+            ImGui.SetCursorPosX(MathF.Max(sidePad, (winW - optW) * 0.5f));
             var dontAutoShow = !cfg.AutoShowChangelogOnUpdate;
-            if (ImGui.Checkbox(L.T(
-                "Don't show this Changelog automatically on future updates##ChgOptOut",
-                "Não mostrar este Changelog automaticamente nas próximas atualizações##ChgOptOut"), ref dontAutoShow))
+            if (ImGui.Checkbox(optLabel, ref dontAutoShow))
             {
                 cfg.AutoShowChangelogOnUpdate = !dontAutoShow;
                 cfg.Save();
             }
 
             ImGui.Dummy(new Vector2(0, 4f));
+            const float okW = 190f;
+            ImGui.SetCursorPosX((winW - okW) * 0.5f);
+            ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 16f);
             ImGui.PushStyleColor(ImGuiCol.Button, Theme.YellowMain);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1f, 0.94f, 0.35f, 1f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1f, 0.95f, 0.42f, 1f));
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.BgDark);
-            if (ImGui.Button(L.T("★  Awesome! Let's Play!", "★  Incrível! Bora Jogar!"), new Vector2(availW, 34f)))
+            if (ImGui.Button(L.T("✓  Got it!", "✓  Entendi!"), new Vector2(okW, 32f)))
             {
                 MarkSeen();
                 IsOpen = false;
             }
             ImGui.PopStyleColor(3);
+            ImGui.PopStyleVar();
         }
         finally
         {
+            ImGui.PopStyleColor(2);
+            ImGui.PopStyleVar(2);
             ImGui.PopStyleVar(pushedVars);
             ImGui.PopStyleColor(pushedColors);
+        }
+    }
+
+    private void DrawChangelogAccordionList(float width)
+    {
+        var dl = ImGui.GetWindowDrawList();
+
+        for (var i = 0; i < Releases.Length; i++)
+        {
+            var rel = Releases[i];
+            var isOpen = expandedVersions.Contains(rel.Version);
+
+            if (i > 0) ImGui.Dummy(new Vector2(0, 6f));
+
+            var cardMin = ImGui.GetCursorScreenPos();
+            const float hdrH = 36f;
+
+            // Clickable header row
+            ImGui.InvisibleButton($"##RelHdr_{rel.Version}", new Vector2(width, hdrH));
+            var hovered = ImGui.IsItemHovered();
+            if (hovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+            {
+                if (!expandedVersions.Remove(rel.Version))
+                    expandedVersions.Add(rel.Version);
+                isOpen = expandedVersions.Contains(rel.Version);
+            }
+
+            var hdrBg = hovered
+                ? Theme.Rgba(0.18f, 0.06f, 0.34f, 0.95f)
+                : Theme.Rgba(0.13f, 0.04f, 0.25f, 0.92f);
+            dl.AddRectFilled(cardMin, cardMin + new Vector2(width, hdrH), hdrBg, 8f);
+            dl.AddRect(cardMin, cardMin + new Vector2(width, hdrH),
+                isOpen ? Theme.Rgba(0.75f, 0.50f, 0.98f, 0.55f) : Theme.Rgba(1f, 1f, 1f, 0.14f), 8f);
+
+            // Header left: ★ vX.X.X.X - Title + [New] green pill
+            var titleStr = $"★  v{rel.Version} - {L.T(rel.TitleEn, rel.TitlePt)}";
+            var textY = cardMin.Y + (hdrH - ImGui.GetTextLineHeight()) * 0.5f;
+            dl.AddText(new Vector2(cardMin.X + 12f, textY), Theme.ColU32(Theme.YellowMain), titleStr);
+
+            if (rel.IsNew)
+            {
+                var tW = ImGui.CalcTextSize(titleStr).X;
+                var newPos = new Vector2(cardMin.X + 20f + tW, cardMin.Y + 9f);
+                var newStr = L.T("New", "Novo");
+                var nW = ImGui.CalcTextSize(newStr).X + 12f;
+                dl.AddRectFilled(newPos, newPos + new Vector2(nW, 18f), Theme.Rgba(0.15f, 0.58f, 0.34f, 0.92f), 9f);
+                dl.AddText(newPos + new Vector2(6f, 1.5f), Theme.ColU32(Theme.TextWhite), newStr);
+            }
+
+            // Header right: Date + chevron (v / >)
+            var dateStr = $"{L.T(rel.DateEn, rel.DatePt)}   {(isOpen ? "v" : ">")}";
+            var dW = ImGui.CalcTextSize(dateStr).X;
+            dl.AddText(new Vector2(cardMin.X + width - dW - 12f, textY), Theme.ColU32(Theme.TextMuted), dateStr);
+
+            if (!isOpen) continue;
+
+            // Expanded body card with colored category headers & bullet points!
+            ImGui.Dummy(new Vector2(0, 3f));
+            var bodyMin = ImGui.GetCursorScreenPos();
+            ImGui.BeginGroup();
+            ImGui.Dummy(new Vector2(width, 4f));
+
+            foreach (var cat in rel.Categories)
+            {
+                // Colored category strip
+                var stripMin = new Vector2(bodyMin.X + 10f, ImGui.GetCursorScreenPos().Y);
+                var stripW = width - 20f;
+                const float stripH = 24f;
+                dl.AddRectFilled(stripMin, stripMin + new Vector2(stripW, stripH), Theme.ColU32(cat.Tint), 6f);
+                dl.AddText(stripMin + new Vector2(10f, 4f), Theme.ColU32(Theme.TextWhite), $"{cat.Icon}  {L.T(cat.TitleEn, cat.TitlePt)}");
+                ImGui.Dummy(new Vector2(width, stripH + 4f));
+
+                var items = L.IsPt ? cat.ItemsPt : cat.ItemsEn;
+                foreach (var item in items)
+                {
+                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 14f);
+                    ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width - 28f);
+                    ImGui.TextColored(Theme.TextLight, $"•  {item}");
+                    ImGui.PopTextWrapPos();
+                    ImGui.Dummy(new Vector2(0, 2f));
+                }
+                ImGui.Dummy(new Vector2(0, 4f));
+            }
+            ImGui.EndGroup();
+
+            var bodyMax = new Vector2(bodyMin.X + width, ImGui.GetCursorScreenPos().Y + 2f);
+            dl.AddRect(bodyMin, bodyMax, Theme.Rgba(0.75f, 0.50f, 0.98f, 0.28f), 8f);
+        }
+    }
+
+    private static void DrawCreditsTab(float width, float t)
+    {
+        using (UiCard.Begin(L.T("Created with Love ♥", "Criado com Carinho ♥")))
+        {
+            ImGui.TextColored(Theme.YellowMain, "PetFrenzy — Eorzea Tamagotchi");
+            ImGui.TextColored(Theme.TextMuted, L.T("Author: n0way02  •  Muse: Milly (the creator's fluffy kitty!)", "Autor: n0way02  •  Musa: Milly (a gatinha real do criador!)"));
+            ImGui.Dummy(new Vector2(0, 6f));
+            UiControls.TextWrappedColored(Theme.TextLight, L.T(
+                "Thank you so much for playing with PetFrenzy, sharing your pets in cities & parties, and battling Co-op Mini-Bosses together! Every single bit of feedback helps make the plugin better.",
+                "Muito obrigado por usar o PetFrenzy, mostrar seus pets nas cidades e parties e derrotar Mini-Bosses Co-op juntos! Cada feedback ajuda a deixar o plugin cada vez melhor."));
+        }
+
+        using (UiCard.Begin(L.T("Community & Support", "Comunidade & Apoio")))
+        {
+            var btnW = (UiCard.InnerWidth - 8f) * 0.5f;
+            if (ImGui.Button(L.T("★  Official Website", "★  Site Oficial"), new Vector2(btnW, 30f)))
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://n0wayplugins.discloud.app") { UseShellExecute = true }); }
+                catch { /* ignore */ }
+            }
+            ImGui.SameLine(0, 8f);
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.92f, 0.30f, 0.38f, 1f));
+            if (ImGui.Button(L.T("♥  Support on Ko-fi", "♥  Apoiar no Ko-fi"), new Vector2(btnW, 30f)))
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://ko-fi.com/n0way02") { UseShellExecute = true }); }
+                catch { /* ignore */ }
+            }
+            ImGui.PopStyleColor();
         }
     }
 }
