@@ -107,7 +107,7 @@ public sealed class PetMultiplayerService : IDisposable
     private readonly CancellationTokenSource cts = new();
     private readonly object peerLock = new();
     private readonly ConcurrentQueue<InboxEventDto> pendingInbox = new();
-    private readonly ConcurrentQueue<(string BossName, int Coins, int Xp)> pendingBossRewards = new();
+    private readonly ConcurrentQueue<(int BossType, string BossName, int Coins, int Xp)> pendingBossRewards = new();
     private readonly ConcurrentQueue<(int Dmg, bool IsCrit)> pendingAttackReactions = new();
     private readonly HashSet<string> rewardedBossIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> localInteractCooldowns = new(StringComparer.OrdinalIgnoreCase);
@@ -568,7 +568,7 @@ public sealed class PetMultiplayerService : IDisposable
         }
         while (pendingBossRewards.TryDequeue(out var rew))
         {
-            Plugin.Sim.GrantPartyBossReward(rew.BossName, rew.Coins, rew.Xp);
+            Plugin.Sim.GrantPartyBossReward(rew.BossType, rew.BossName, rew.Coins, rew.Xp);
         }
 
         var cfg = Plugin.Config;
@@ -875,7 +875,7 @@ public sealed class PetMultiplayerService : IDisposable
                 {
                     rewardedBossIds.Add(snap.BossId);
                     if (rewardedBossIds.Count > 50) rewardedBossIds.Clear();
-                    pendingBossRewards.Enqueue((snap.BossName, snap.RewardCoins, snap.RewardXp));
+                    pendingBossRewards.Enqueue((snap.BossType, snap.BossName, snap.RewardCoins, snap.RewardXp));
                 }
             }
         }

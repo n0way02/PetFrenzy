@@ -478,6 +478,11 @@ public sealed unsafe class PetSimulationService : IDisposable
         }
 
         var info = CosmeticCatalog.GetHat(hat);
+        if (info.IsEventReward)
+        {
+            Say(L.T("Rescue Santa in the Christmas Event to unlock!", "Salve o Papai Noel no Evento de Natal para ganhar!"), 4f);
+            return false;
+        }
         if (pet.Level < info.RequiredLevel)
         {
             Say(L.T($"Requires Lv.{info.RequiredLevel}!", $"Requer Nível {info.RequiredLevel}!"), 3f);
@@ -1621,16 +1626,47 @@ public sealed unsafe class PetSimulationService : IDisposable
         WobblePulseSec = 0.45f;
     }
 
-    public void GrantPartyBossReward(string bossName, int coins, int xp)
+    public void GrantPartyBossReward(int bossType, string bossName, int coins, int xp)
     {
         var pet = Plugin.Config.Pet;
         if (pet.IsHibernating) return;
 
+        pet.EnsureCollections();
         pet.Coins += coins;
         pet.TotalCoinsEarned += coins;
         pet.Happiness = MathF.Min(100f, pet.Happiness + 15f);
         pet.Energy = MathF.Max(0f, pet.Energy - 6f);
         AddXp(xp);
+
+        // Christmas Event Boss (Frost Krampus): first rescue unlocks the exclusive Santa Hat once!
+        if (bossType == UI.MiniBossRenderer.ChristmasBossType)
+        {
+            var firstRescue = pet.UnlockedHats.Add(PetAccessory.SantaHat);
+            if (firstRescue)
+            {
+                Plugin.Instance.OpenSantaRewardPopup();
+                TriggerReaction(PetMood.Celebrating, 7.0f,
+                    L.T("★ SANTA RESCUED!! Unlocked the Santa Hat!!", "★ PAPAI NOEL SALVO!! Ganhou o Gorro de Natal!!"));
+                LogEvent(L.T(
+                    $"★ CHRISTMAS EVENT: Rescued Santa from {bossName}! Unlocked the exclusive Santa Hat (+{coins} Coins, +{xp} XP)!",
+                    $"★ EVENTO DE NATAL: Salvou o Papai Noel de {bossName}! Desbloqueou o Gorro de Natal exclusivo (+{coins} Moedas, +{xp} XP)!"));
+                Plugin.ChatGui.Print(L.T(
+                    "[PetFrenzy] ★ CHRISTMAS EVENT! You rescued Santa Claus and unlocked the exclusive Starlight Santa Hat! Equip it in your Wardrobe!",
+                    "[PetFrenzy] ★ EVENTO DE NATAL! Você salvou o Papai Noel e ganhou o Gorro de Natal exclusivo! Equipe no seu Guarda-Roupa!"));
+            }
+            else
+            {
+                TriggerReaction(PetMood.Celebrating, 5.5f,
+                    L.T($"★ Santa rescued again! +{coins} Coins +{xp} XP!", $"★ Papai Noel salvo de novo! +{coins} Moedas +{xp} XP!"));
+                LogEvent(L.T(
+                    $"Helped rescue Santa from {bossName}! (+{coins} Coins, +{xp} XP — Santa Hat already owned)",
+                    $"Ajudou a salvar o Papai Noel de {bossName}! (+{coins} Moedas, +{xp} XP — Gorro de Natal já obtido)"));
+            }
+            MarkDirty();
+            Plugin.Config.Save();
+            return;
+        }
+
         TriggerReaction(PetMood.Celebrating, 5.5f,
             L.T($"VICTORY! +{coins} Coins +{xp} XP!", $"VITÓRIA! +{coins} Moedas +{xp} XP!"));
         LogEvent(L.T($"Party defeated Mini-Boss {bossName}! (+{coins} Coins, +{xp} XP)",

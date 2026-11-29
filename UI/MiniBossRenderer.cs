@@ -13,12 +13,15 @@ namespace PetFrenzy.UI;
 /// </summary>
 public static class MiniBossRenderer
 {
+    public const int ChristmasBossType = 4;
+
     public static readonly (int Type, int Level, string NameEn, string NamePt, int Coins, int Xp)[] Catalog =
     [
         (0, 20, "Jumbo Cactuar",   "Cactuar Gigante",  60,  75),
         (1, 45, "King Moggle Mog", "Rei Moggle Mog",   85,  110),
         (2, 70, "King Behemoth",   "Rei Behemoth",     120, 160),
         (3, 95, "Ultima Chibi",    "Ultima Chibi",     180, 240),
+        (4, 30, "Frost Krampus ★", "Krampus Gélido ★", 100, 130),
     ];
 
     /// <summary>
@@ -75,9 +78,10 @@ public static class MiniBossRenderer
     }
 
     /// <summary>
-    /// Draws a spacious, high-visibility FFXIV-style Boss Cast warning card with pulsing border and progress bar.
+    /// Draws a fixed-height FFXIV-style Boss Cast slot so the Arena and Skill Buttons NEVER shift vertically
+    /// when a boss starts or finishes casting!
     /// </summary>
-    public static void DrawBossCastBanner(float width, string castName, float progress, float timeSec, string actionHint)
+    public static void DrawBossCastSlot(float width, string castName, float progress, float timeSec, string actionHint, string idleLabel)
     {
         var dl = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
@@ -90,6 +94,23 @@ public static class MiniBossRenderer
         ImGui.Dummy(new Vector2(width, totalH));
 
         var end = start + new Vector2(width, totalH);
+        var isCasting = !string.IsNullOrEmpty(castName);
+        var rowPos = start + new Vector2(padX, padY);
+        var barMin = new Vector2(start.X + padX, rowPos.Y + textH + 5f);
+        var barW = MathF.Max(20f, width - padX * 2f);
+        var barMax = new Vector2(barMin.X + barW, barMin.Y + barH);
+
+        if (!isCasting)
+        {
+            // Calm idle slot of the exact same height so buttons stay rock-steady!
+            dl.AddRectFilled(start, end, Theme.Rgba(0.08f, 0.02f, 0.16f, 0.72f), 8f);
+            dl.AddRect(start, end, Theme.Rgba(0.62f, 0.42f, 0.96f, 0.18f), 8f, ImDrawFlags.None, 1.0f);
+            dl.AddText(rowPos, Theme.ColU32(Theme.TextMuted), idleLabel);
+            dl.AddRectFilled(barMin, barMax, Theme.Rgba(0.05f, 0.01f, 0.10f, 0.80f), 5f);
+            dl.AddRect(barMin, barMax, Theme.Rgba(0.91f, 0.91f, 0.96f, 0.10f), 5f);
+            return;
+        }
+
         var pulse = 0.5f + 0.5f * MathF.Sin(timeSec * 10f);
         var accent = Vector4.Lerp(Theme.OrangeAccent, Theme.RedDanger, pulse);
 
@@ -98,7 +119,6 @@ public static class MiniBossRenderer
         dl.AddRect(start, end, Theme.ColU32(accent), 8f, ImDrawFlags.None, 1.8f);
 
         // Left: "! CAST: 10,000 Needles!" | Right: "[ USE SHIELD! ]"
-        var rowPos = start + new Vector2(padX, padY);
         dl.AddText(rowPos, Theme.ColU32(Theme.YellowMain), $"! {castName}");
 
         var hintSz = ImGui.CalcTextSize(actionHint);
@@ -106,9 +126,6 @@ public static class MiniBossRenderer
         dl.AddText(hintPos, Theme.ColU32(Theme.CyanAccent), actionHint);
 
         // Wide cast progress bar
-        var barMin = new Vector2(start.X + padX, rowPos.Y + textH + 5f);
-        var barW = MathF.Max(20f, width - padX * 2f);
-        var barMax = new Vector2(barMin.X + barW, barMin.Y + barH);
         dl.AddRectFilled(barMin, barMax, Theme.Rgba(0.08f, 0.01f, 0.04f, 0.95f), 5f);
 
         var frac = Math.Clamp(progress, 0f, 1f);
@@ -121,7 +138,7 @@ public static class MiniBossRenderer
     }
 
     /// <summary>
-    /// Draws a recessed pill banner for combat log callouts.
+    /// Draws a recessed pill banner for combat log callouts (clipped safely to pill width).
     /// </summary>
     public static void DrawCombatLogPill(float width, string text, Vector4 textCol)
     {
@@ -134,7 +151,9 @@ public static class MiniBossRenderer
         var end = start + new Vector2(width, totalH);
         dl.AddRectFilled(start, end, Theme.Rgba(0.11f, 0.03f, 0.22f, 0.88f), 6f);
         dl.AddRect(start, end, Theme.Rgba(0.91f, 0.91f, 0.96f, 0.12f), 6f);
+        dl.PushClipRect(start + new Vector2(6f, 0f), end - new Vector2(6f, 0f), true);
         dl.AddText(start + new Vector2(9f, 5f), Theme.ColU32(textCol), text);
+        dl.PopClipRect();
     }
 
     /// <summary>
@@ -307,6 +326,7 @@ public static class MiniBossRenderer
             case 0: DrawJumboCactuar(dl, c, s, defeated, timeSec); break;
             case 1: DrawKingMoggle(dl, c, s, defeated, timeSec); break;
             case 2: DrawKingBehemoth(dl, c, s, defeated, timeSec); break;
+            case 4: DrawFrostKrampus(dl, c, s, defeated, timeSec); break;
             default: DrawUltimaChibi(dl, c, s, defeated, timeSec); break;
         }
 
@@ -467,5 +487,91 @@ public static class MiniBossRenderer
         dl.AddRectFilled(c + new Vector2(-13f * s, -10f * s), c + new Vector2(13f * s, -3f * s), outline, 3f * s);
         if (!defeated)
             dl.AddLine(c + new Vector2(-10f * s, -6.5f * s), c + new Vector2(10f * s, -6.5f * s), cyan, 3.0f * s);
+    }
+
+    /// <summary>
+    /// Christmas Event Boss: Frost Krampus who kidnapped Santa Claus!
+    /// Shows Krampus with icy horns & winter scarf + mini Santa trapped in an ice cage beside him
+    /// (when defeated, the ice cage shatters and Santa cheers freely!).
+    /// </summary>
+    private static void DrawFrostKrampus(ImDrawListPtr dl, Vector2 c, float s, bool defeated, float t)
+    {
+        var furIce = Theme.Rgba(0.18f, 0.44f, 0.56f);
+        var furDark = Theme.Rgba(0.10f, 0.26f, 0.38f);
+        var hornIce = Theme.Rgba(0.76f, 0.94f, 1.00f);
+        var scarfRed = Theme.Rgba(0.88f, 0.14f, 0.22f);
+        var gold = Theme.ColU32(Theme.YellowMain);
+        var outline = Theme.Rgba(0.05f, 0.10f, 0.18f);
+
+        // Krampus slightly left, trapped/freed Santa on the right!
+        var kc = c + new Vector2(-9f * s, 2f * s);
+
+        // Curved icy Krampus horns
+        dl.AddTriangleFilled(kc + new Vector2(-12f * s, -16f * s), kc + new Vector2(-30f * s, -38f * s), kc + new Vector2(-20f * s, -6f * s), hornIce);
+        dl.AddTriangle(kc + new Vector2(-12f * s, -16f * s), kc + new Vector2(-30f * s, -38f * s), kc + new Vector2(-20f * s, -6f * s), outline, 1.8f * s);
+        dl.AddTriangleFilled(kc + new Vector2(12f * s, -16f * s), kc + new Vector2(30f * s, -38f * s), kc + new Vector2(20f * s, -6f * s), hornIce);
+        dl.AddTriangle(kc + new Vector2(12f * s, -16f * s), kc + new Vector2(30f * s, -38f * s), kc + new Vector2(20f * s, -6f * s), outline, 1.8f * s);
+
+        // Shaggy frost shoulders & chubby body
+        dl.AddCircleFilled(kc + new Vector2(0, 4f * s), 24f * s, furIce);
+        dl.AddCircleFilled(kc + new Vector2(0, 10f * s), 17f * s, furDark);
+        dl.AddCircle(kc + new Vector2(0, 4f * s), 24f * s, outline, 24, 2.2f * s);
+
+        // Festive stolen red scarf!
+        dl.AddRectFilled(kc + new Vector2(-18f * s, 14f * s), kc + new Vector2(18f * s, 21f * s), scarfRed, 4f * s);
+        dl.AddRect(kc + new Vector2(-18f * s, 14f * s), kc + new Vector2(18f * s, 21f * s), outline, 4f * s, ImDrawFlags.None, 1.5f * s);
+
+        // Glowing angry red eyes (or X X when defeated)
+        if (defeated)
+        {
+            dl.AddLine(kc + new Vector2(-12f * s, -5f * s), kc + new Vector2(-6f * s, 1f * s), outline, 2.2f * s);
+            dl.AddLine(kc + new Vector2(-12f * s, 1f * s), kc + new Vector2(-6f * s, -5f * s), outline, 2.2f * s);
+            dl.AddLine(kc + new Vector2(6f * s, -5f * s), kc + new Vector2(12f * s, 1f * s), outline, 2.2f * s);
+            dl.AddLine(kc + new Vector2(6f * s, 1f * s), kc + new Vector2(12f * s, -5f * s), outline, 2.2f * s);
+        }
+        else
+        {
+            dl.AddCircleFilled(kc + new Vector2(-8.5f * s, -2f * s), 3.8f * s, Theme.Rgba(1.0f, 0.22f, 0.26f));
+            dl.AddCircleFilled(kc + new Vector2(8.5f * s, -2f * s), 3.8f * s, Theme.Rgba(1.0f, 0.22f, 0.26f));
+            dl.AddLine(kc + new Vector2(-14f * s, -8f * s), kc + new Vector2(-4f * s, -4f * s), outline, 2.2f * s);
+            dl.AddLine(kc + new Vector2(14f * s, -8f * s), kc + new Vector2(4f * s, -4f * s), outline, 2.2f * s);
+            // Mischievous fangs
+            dl.AddTriangleFilled(kc + new Vector2(-7f * s, 7f * s), kc + new Vector2(-4f * s, 13f * s), kc + new Vector2(-1f * s, 7f * s), hornIce);
+            dl.AddTriangleFilled(kc + new Vector2(7f * s, 7f * s), kc + new Vector2(4f * s, 13f * s), kc + new Vector2(1f * s, 7f * s), hornIce);
+        }
+
+        // ── Mini Santa Claus on the right (trapped in icy cage while alive, cheering freely when defeated!) ──
+        var santaHop = defeated ? -MathF.Abs(MathF.Sin(t * 7f)) * 7f * s : MathF.Sin(t * 9f) * 1.4f * s;
+        var sc = c + new Vector2(28f * s, 6f * s + santaHop);
+        var white = Theme.Rgba(0.98f, 0.98f, 1.0f);
+        var skin = Theme.Rgba(0.99f, 0.84f, 0.72f);
+
+        // Santa red coat + round face + fluffy white beard + mini Santa hat
+        dl.AddCircleFilled(sc + new Vector2(0, 7f * s), 10f * s, scarfRed);
+        dl.AddCircleFilled(sc + new Vector2(0, -3f * s), 7.5f * s, skin);
+        dl.AddCircleFilled(sc + new Vector2(0, 3.5f * s), 6.5f * s, white); // Fluffy beard
+        dl.AddCircleFilled(sc + new Vector2(-2.6f * s, -4f * s), 1.3f * s, outline);
+        dl.AddCircleFilled(sc + new Vector2(2.6f * s, -4f * s), 1.3f * s, outline);
+        // Mini Santa Hat
+        dl.AddTriangleFilled(sc + new Vector2(-7.5f * s, -8f * s), sc + new Vector2(1f * s, -20f * s), sc + new Vector2(8.5f * s, -8f * s), scarfRed);
+        dl.AddRectFilled(sc + new Vector2(-8f * s, -10f * s), sc + new Vector2(8f * s, -6.5f * s), white, 2f * s);
+        dl.AddCircleFilled(sc + new Vector2(2f * s, -20f * s), 2.8f * s, white);
+
+        if (!defeated)
+        {
+            // Glowing icy prison cage bars around Santa!
+            var cageMin = sc + new Vector2(-13f * s, -22f * s);
+            var cageMax = sc + new Vector2(13f * s, 18f * s);
+            dl.AddRectFilled(cageMin, cageMax, Theme.Rgba(0.55f, 0.88f, 1.0f, 0.16f), 4f * s);
+            dl.AddLine(new Vector2(sc.X - 6f * s, cageMin.Y), new Vector2(sc.X - 6f * s, cageMax.Y), hornIce, 1.6f * s);
+            dl.AddLine(new Vector2(sc.X, cageMin.Y), new Vector2(sc.X, cageMax.Y), hornIce, 1.6f * s);
+            dl.AddLine(new Vector2(sc.X + 6f * s, cageMin.Y), new Vector2(sc.X + 6f * s, cageMax.Y), hornIce, 1.6f * s);
+            dl.AddRect(cageMin, cageMax, hornIce, 4f * s, ImDrawFlags.None, 2.0f * s);
+        }
+        else
+        {
+            // Freed golden halo sparkles around Santa!
+            dl.AddCircle(sc, 16f * s, gold, 18, 1.6f * s);
+        }
     }
 }

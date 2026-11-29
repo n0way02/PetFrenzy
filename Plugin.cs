@@ -44,9 +44,11 @@ public sealed class Plugin : IDalamudPlugin
     private readonly PartyPetHudWindow[] partyHudWindows;
     private readonly MiniBossHudWindow miniBossHudWindow;
     private readonly ChangelogWindow changelogWindow;
+    private readonly SantaRewardWindow santaRewardWindow;
     private bool changelogCheckedThisSession;
 
     public void OpenChangelog() => changelogWindow.IsOpen = true;
+    public void OpenSantaRewardPopup() => santaRewardWindow.IsOpen = true;
 
     public Plugin()
     {
@@ -76,6 +78,9 @@ public sealed class Plugin : IDalamudPlugin
 
         changelogWindow = new ChangelogWindow();
         windowSystem.AddWindow(changelogWindow);
+
+        santaRewardWindow = new SantaRewardWindow();
+        windowSystem.AddWindow(santaRewardWindow);
 
         Plugin.Instance = this;
 

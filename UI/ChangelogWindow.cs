@@ -21,6 +21,30 @@ public sealed class ChangelogWindow : Window
     private static readonly ReleaseEntry[] Releases =
     [
         new(
+            Version: "1.2.0.0",
+            TitleEn: "Starlight Christmas Event — Rescue Santa!",
+            TitlePt: "Evento de Natal — Salve o Papai Noel!",
+            DateEn: "Nov 29, 2026",
+            DatePt: "29 Nov, 2026",
+            IsNew: true,
+            Categories:
+            [
+                new("★", "Christmas Event", "Evento de Natal", new Vector4(0.72f, 0.14f, 0.22f, 0.50f),
+                    [
+                        "NEW EVENT BOSS: Lv.30 Frost Krampus kidnapped Santa Claus! Summon him in 'Social & Boss' (Solo or up to 8 players) to shatter the ice cage and rescue Santa!",
+                        "EXCLUSIVE REWARD: Rescuing Santa for the first time permanently unlocks the 'Starlight Santa Hat' for your pet! You can replay the boss anytime to help friends.",
+                        "Festive Christmas UI makeover: drifting snowflakes, twinkling fairy lights, snowy card caps with icicles & holly, and Santa Hats on Milly & all banner pets!",
+                        "Cleaner decluttered Dashboard across all tabs & fixed-height Boss Cast bar so skill buttons never shift during combat!",
+                    ],
+                    [
+                        "NOVO BOSS DE EVENTO: Lv.30 Krampus Gélido sequestrou o Papai Noel! Invoque em 'Social & Boss' (Solo ou até 8 jogadores) para quebrar a jaula de gelo e salvá-lo!",
+                        "RECOMPENSA EXCLUSIVA: Salvar o Papai Noel pela primeira vez desbloqueia o 'Gorro de Natal' exclusivo para o seu pet! Você pode repetir o boss quando quiser para ajudar amigos.",
+                        "Decoração especial de Natal: flocos de neve caindo no plugin, pisca-pisca, neve e pingentes de gelo nos cards e Gorro de Natal na Milly e em todos os pets do Changelog!",
+                        "Interface do painel mais limpa em todas as abas e barra de Cast do Boss com altura fixa para os botões nunca saírem do lugar!",
+                    ]),
+            ]),
+
+        new(
             Version: "1.1.1.7",
             TitleEn: "Police Cap & New Update Notes",
             TitlePt: "Quepe de Policial & Novo Changelog",
@@ -107,10 +131,10 @@ public sealed class ChangelogWindow : Window
             ]),
     ];
 
-    private static readonly PetStateData BannerCarby = new() { Species = PetSpecies.Carbuncle, IsHatched = true, Level = 50 };
-    private static readonly PetStateData BannerMilly = new() { Species = PetSpecies.FluffyKitty, IsHatched = true, Level = 100 };
-    private static readonly PetStateData BannerCopDog = new() { Species = PetSpecies.ShepherdDog, IsHatched = true, Level = 50, EquippedAccessory = PetAccessory.PoliceCap, EquippedOutfit = PetOutfit.RedNecktie };
-    private static readonly PetStateData BannerDevi = new() { Species = PetSpecies.Deviruchi, IsHatched = true, Level = 50 };
+    private static readonly PetStateData BannerCarby = new() { Species = PetSpecies.Carbuncle, IsHatched = true, Level = 50, EquippedAccessory = PetAccessory.SantaHat };
+    private static readonly PetStateData BannerMilly = new() { Species = PetSpecies.FluffyKitty, IsHatched = true, Level = 100, EquippedAccessory = PetAccessory.SantaHat };
+    private static readonly PetStateData BannerCopDog = new() { Species = PetSpecies.ShepherdDog, IsHatched = true, Level = 50, EquippedAccessory = PetAccessory.SantaHat, EquippedOutfit = PetOutfit.RedNecktie };
+    private static readonly PetStateData BannerDevi = new() { Species = PetSpecies.Deviruchi, IsHatched = true, Level = 50, EquippedAccessory = PetAccessory.SantaHat };
 
     private readonly HashSet<string> expandedVersions = new(StringComparer.Ordinal) { Releases[0].Version };
     private int activeTab; // 0 = Changelog, 1 = Credits
@@ -198,11 +222,14 @@ public sealed class ChangelogWindow : Window
                 dl.AddCircleFilled(new Vector2(sx, sy), (s % 3 == 0 ? 2.2f : 1.4f), Theme.Rgba(1f, 0.95f, 0.60f, 0.65f * tw));
             }
 
-            // 4 Live Animated Pets celebrating in the hero banner (featuring Police Cap Shepherd & Deviruchi!)
-            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(24f, 34f), BannerCarby, PetMood.Happy, t, 0f, 78f, unclipFullScreen: false);
-            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(114f, 28f), BannerMilly, PetMood.Celebrating, t + 0.5f, 0f, 84f, unclipFullScreen: false);
-            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(208f, 32f), BannerCopDog, PetMood.Cheering, t + 1.0f, 0f, 82f, unclipFullScreen: false);
-            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(302f, 34f), BannerDevi, PetMood.Happy, t + 1.5f, 0f, 80f, unclipFullScreen: false);
+            // 4 Live Animated Pets celebrating in the hero banner (all wearing festive Santa Hats!)
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(24f, 36f), BannerCarby, PetMood.Happy, t, 0f, 78f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(114f, 30f), BannerMilly, PetMood.Celebrating, t + 0.5f, 0f, 84f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(208f, 34f), BannerCopDog, PetMood.Cheering, t + 1.0f, 0f, 82f, unclipFullScreen: false);
+            PetCanvasRenderer.DrawPetInDrawList(dl, bMin + new Vector2(302f, 36f), BannerDevi, PetMood.Happy, t + 1.5f, 0f, 80f, unclipFullScreen: false);
+
+            // Festive twinkling fairy lights along top of hero banner!
+            ChristmasDecor.DrawFairyLightsGarland(dl, bMin + new Vector2(6f, 2f), winW - 134f, t);
 
             // Bottom gradient fade into body + Stylized PETFRENZY brand mark on bottom-right
             dl.AddRectFilledMultiColor(
@@ -377,6 +404,9 @@ public sealed class ChangelogWindow : Window
             }
             ImGui.PopStyleColor(3);
             ImGui.PopStyleVar();
+
+            // Gentle drifting Christmas snowfall across the Update Notes window!
+            ChristmasDecor.DrawSnowfall(dl, ImGui.GetWindowPos(), ImGui.GetWindowSize(), t, count: 32);
         }
         finally
         {

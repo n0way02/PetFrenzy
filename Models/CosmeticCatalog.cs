@@ -20,7 +20,8 @@ public sealed record HatInfo(
     string NameEn,
     string NamePt,
     int RequiredLevel,
-    int CostCoins);
+    int CostCoins,
+    bool IsEventReward = false);
 
 public sealed record OutfitInfo(
     PetOutfit Outfit,
@@ -49,6 +50,7 @@ public static class CosmeticCatalog
         new(PetAccessory.GoldenHalo,      "Seraphic Halo",         "Auréola Seráfica",      75,   5200),
         new(PetAccessory.WizardHat,       "n0way Archmage Hat",    "Chapéu Arquimago n0way",85,   6800),
         new(PetAccessory.CelestialDiadem, "Celestial Sovereign",   "Diadema Celestial",     95,   8500),
+        new(PetAccessory.SantaHat,        "Starlight Santa Hat",   "Gorro de Natal",        1,    0, IsEventReward: true),
     ];
 
     public static readonly OutfitInfo[] Outfits =

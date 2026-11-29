@@ -56,6 +56,16 @@ public sealed class DashboardWindow : Window
                 Plugin.Tutorial.Start();
             }
 
+            // Festive Christmas fairy lights along the top edge of the Dashboard!
+            if (ChristmasDecor.IsChristmasEventActive)
+            {
+                var dl = ImGui.GetWindowDrawList();
+                var wPos = ImGui.GetWindowPos();
+                var wSz = ImGui.GetWindowSize();
+                ChristmasDecor.DrawFairyLightsGarland(dl, new Vector2(wPos.X + 8f, wPos.Y + 22f), wSz.X - 16f, Plugin.Sim.AnimTimeSec);
+                ImGui.Dummy(new Vector2(0, 6f));
+            }
+
             DrawHeaderBar();
             ImGui.Spacing();
 
@@ -160,6 +170,12 @@ public sealed class DashboardWindow : Window
                 }
 
                 ImGui.EndTabBar();
+            }
+
+            // Gentle drifting Christmas snowflakes across the Dashboard!
+            if (ChristmasDecor.IsChristmasEventActive)
+            {
+                ChristmasDecor.DrawSnowfall(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), ImGui.GetWindowSize(), Plugin.Sim.AnimTimeSec, count: 40);
             }
         }
         finally
@@ -313,18 +329,24 @@ public sealed class DashboardWindow : Window
             ImGui.Spacing();
         }
 
-        var xpText = pet.Level >= PetStateData.MaxLevel ? "MAX" : $"XP {pet.Xp:N0} / {pet.XpForNextLevel:N0}";
-        UiControls.TextWrappedColored(Theme.YellowMain, $"{pet.Name} — Lv.{pet.Level} / {PetStateData.MaxLevel} ({L.StageName(pet.Stage)})  •  {xpText}");
-        UiControls.TextWrappedColored(Theme.TextMuted, L.T(
-            "Hunger drains 100% in 16h (hibernates 12h after 0%) • Activities drain Energy",
-            "Fome esvazia 100% em 16h (hiberna após 12h em 0%) • Atividades gastam Energia"));
-        ImGui.ProgressBar(pet.Level >= PetStateData.MaxLevel ? 1f : (float)pet.Xp / pet.XpForNextLevel, new Vector2(-1, 13f), string.Empty);
+        var xpText = pet.Level >= PetStateData.MaxLevel ? "MAX" : $"{pet.Xp:N0} / {pet.XpForNextLevel:N0} XP";
+        var xpFrac = pet.Level >= PetStateData.MaxLevel ? 1f : (float)pet.Xp / pet.XpForNextLevel;
+        MiniBossRenderer.DrawRpgBar(
+            ImGui.GetContentRegionAvail().X, 9f, xpFrac, Theme.YellowMain,
+            $"{pet.Name}  •  Lv.{pet.Level}/{PetStateData.MaxLevel} ({L.StageName(pet.Stage)})",
+            xpText,
+            leftLabelCol: Theme.YellowMain,
+            rightValueCol: Theme.TextLight);
 
         ImGui.Spacing();
         var hungerCol = pet.Hunger <= 20f ? Theme.RedDanger : Theme.OrangeAccent;
         DrawStatBar(L.T("Hunger", "Fome"), pet.Hunger, hungerCol);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(L.T("Drains 100% in 16h (hibernates 12h after 0%)", "Esvazia 100% em 16h (hiberna após 12h em 0%)"));
         DrawStatBar(L.T("Happiness", "Felicidade"), pet.Happiness, Theme.PinkAccent);
         DrawStatBar(L.T("Energy", "Energia"), pet.Energy, Theme.CyanAccent);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(L.T("Used by duties & activities. Restores with Potions or Naps.", "Gasta em atividades. Recupera com Poções ou Soneca."));
 
         // Quick Food Menu
         ImGui.Spacing();
@@ -381,33 +403,29 @@ public sealed class DashboardWindow : Window
             }
         }
 
-        // Equipped summary (wrapped so it never clips!)
+        // Daily XP Pace (compact RPG bar — hover for reset info!)
         ImGui.Spacing();
         ImGui.Separator();
-        var skinInfo = WeaponSkinCatalog.Get(pet.EquippedWeaponSkin);
-        UiControls.TextWrappedColored(Theme.TextMuted, L.T(
-            $"Equipped: Hat [{L.AccessoryName(pet.EquippedAccessory)}] • Outfit [{L.OutfitName(pet.EquippedOutfit)}] • Aura [{skinInfo.NameEn}]",
-            $"Equipado: Chapéu [{L.AccessoryName(pet.EquippedAccessory)}] • Roupa [{L.OutfitName(pet.EquippedOutfit)}] • Aura [{skinInfo.NamePt}]"));
-
-        // Daily XP Pace (Anti-Rush System)
-        ImGui.Spacing();
-        ImGui.Separator();
+        ImGui.Dummy(new Vector2(0, 2f));
         pet.RefreshDailyXpWindow();
         var mult = pet.CurrentXpMultiplier;
         var (paceLabel, paceCol) = mult >= 0.99f
-            ? (L.T("Rested — 100% XP Rate", "Descansado — 100% XP"), Theme.GreenAccent)
+            ? (L.T("Daily XP (100%)", "XP Diário (100%)"), Theme.GreenAccent)
             : mult >= 0.30f
-                ? (L.T("Tired — 35% XP Rate (Soft Cap)", "Cansado — 35% XP (Limite Diário)"), Theme.OrangeAccent)
-                : (L.T("Exhausted — 10% XP Rate (Resets 08:00 UTC / 05:00 BRT)", "Exausto — 10% XP (Reseta 05:00 BRT)"), Theme.RedDanger);
+                ? (L.T("Daily XP (35%)", "XP Diário (35%)"), Theme.OrangeAccent)
+                : (L.T("Daily XP (10%)", "XP Diário (10%)"), Theme.RedDanger);
 
-        UiControls.TextWrappedColored(paceCol, $"{L.T("Daily XP Pace", "Ritmo Diário de XP")}  •  {paceLabel}");
         var dailyFrac = Math.Clamp((float)pet.DailyXpEarned / PetStateData.DailyFullXpCap, 0f, 1f);
-        ImGui.PushStyleColor(ImGuiCol.PlotHistogram, paceCol);
-        ImGui.ProgressBar(dailyFrac, new Vector2(-1, 16f), $"{pet.DailyXpEarned:N0} / {PetStateData.DailyFullXpCap:N0} XP");
-        ImGui.PopStyleColor();
-        UiControls.TextWrappedColored(Theme.TextMuted, L.T(
-            "Earn Coins & XP from ALL FFXIV content: Roulettes, Dungeons, Trials, Raids, PvP, FATEs, Bozja, Eureka, Occult Crescent, Crafting & Gathering!",
-            "Ganhe Moedas e XP em TODO conteúdo do FFXIV: Roletas, Dungeons, Trials, Raids, PvP, FATEs, Bozja, Eureka, Occult Crescent, Craft e Coleta!"));
+        MiniBossRenderer.DrawRpgBar(
+            ImGui.GetContentRegionAvail().X, 8f, dailyFrac, paceCol,
+            paceLabel,
+            $"{pet.DailyXpEarned:N0} / {PetStateData.DailyFullXpCap:N0}",
+            leftLabelCol: paceCol,
+            rightValueCol: Theme.TextLight);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(L.T(
+                "100% XP up to 5,000/day, 35% up to 9,000, then 10%. Resets daily at 08:00 UTC (05:00 BRT).",
+                "100% XP até 5.000/dia, 35% até 9.000, depois 10%. Reseta todo dia às 05:00 BRT."));
 
         ImGui.EndChild();
     }
@@ -714,6 +732,14 @@ public sealed class DashboardWindow : Window
             {
                 ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Comprado ✓"));
             }
+            else if (h.IsEventReward)
+            {
+                ImGui.TextColored(new Vector4(0.98f, 0.34f, 0.40f, 1f), L.T("★ Xmas Event", "★ Evento Natal"));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(L.T(
+                        "Exclusive Christmas Event reward! Rescue Santa from Lv.30 Frost Krampus in the 'Social & Boss' tab!",
+                        "Recompensa exclusiva do Evento de Natal! Salve o Papai Noel do Krampus Gélido Lv.30 na aba 'Social & Boss'!"));
+            }
             else
             {
                 ImGui.BeginDisabled(!canBuy);
@@ -825,9 +851,9 @@ public sealed class DashboardWindow : Window
     {
         var pet = Plugin.Config.Pet;
         ImGui.TextColored(Theme.YellowMain, L.T("Custom Color Dye Palette", "Kit de Cores Personalizadas"));
-        ImGui.TextWrapped(L.T(
-            "Unlock full RGB color customization in your Wardrobe! Recolor your pet's primary body, secondary parts (ears, tail, stripes, wings, scarf), and details (blush, forehead gem, Moogle pom-pom).",
-            "Desbloqueie customização RGB completa no seu Guarda-Roupa! Mude a cor principal do corpo, partes secundárias (orelhas, cauda, listras, asas, cachecol) e detalhes (bochechas, gema, pom-pom)."));
+        ImGui.TextColored(Theme.TextMuted, L.T(
+            "Unlock full RGB recoloring for your pet in the Wardrobe.",
+            "Desbloqueie customização RGB livre para o seu pet no Guarda-Roupa."));
         ImGui.Spacing();
 
         if (pet.UnlockedCustomColors)
@@ -989,10 +1015,7 @@ public sealed class DashboardWindow : Window
         ImGui.BeginChild("##NurseryScroll", ImGui.GetContentRegionAvail(), false);
         ImGui.PopStyleColor();
         ImGui.Dummy(new Vector2(0, 4f));
-        ImGui.TextColored(Theme.YellowMain, L.T("Choose & Hatch a New Companion Egg!", "Escolha e Choque um Novo Ovo!"));
-        ImGui.TextWrapped(L.T(
-            "Pick any companion below. Your new friend starts as an animated Egg that warms up as you play (or tap the egg to hatch it faster!).",
-            "Escolha qualquer mascote abaixo. Seu novo amigo começa como um Ovo animado que aquece enquanto você joga (ou clique no ovo para chocar mais rápido!)."));
+        ImGui.TextColored(Theme.YellowMain, L.T("Choose a Companion", "Escolha seu Mascote"));
         ImGui.Spacing();
 
         var canAdoptKitty = Plugin.Sim.CanAdoptFluffyKitty();
@@ -1153,8 +1176,8 @@ public sealed class DashboardWindow : Window
             if (peers.Count == 0)
             {
                 UiControls.InsetNote(L.T(
-                    "No other PetFrenzy players nearby or in your party right now. Anyone using PetFrenzy in your zone or party will appear here!",
-                    "Nenhum outro jogador com PetFrenzy por perto ou na sua party agora. Quem usar PetFrenzy na sua área ou party aparece aqui automaticamente!"));
+                    "No other PetFrenzy players in your area or party right now.",
+                    "Nenhum outro jogador com PetFrenzy na sua área ou party agora."));
             }
             else
             {
@@ -1226,9 +1249,18 @@ public sealed class DashboardWindow : Window
         {
             if (boss == null)
             {
-                UiControls.InsetNote(L.T(
-                    "Waiting in DF/PF queue? Summon a Mini-Boss and battle it together with your Party's pets to earn bonus Pet Coins & XP! (Also works Solo to practice!)",
-                    "Esperando fila de DF/PF? Invoque um Mini-Boss e derrote junto com os pets da sua Party para ganhar Pet Coins e XP bônus! (Também funciona Solo pra testar!)"));
+                if (ChristmasDecor.IsChristmasEventActive)
+                {
+                    var hasSantaHat = cfg.Pet.UnlockedHats.Contains(PetAccessory.SantaHat);
+                    var evCol = hasSantaHat ? Theme.GreenAccent : new Vector4(0.98f, 0.36f, 0.42f, 1f);
+                    UiControls.InsetNote(
+                        hasSantaHat
+                            ? L.T("★ Xmas Event: Santa Rescued! Santa Hat unlocked ✓",
+                                  "★ Evento Natal: Papai Noel Salvo! Gorro de Natal obtido ✓")
+                            : L.T("★ Xmas Event: Defeat Lv.30 Frost Krampus to unlock the Santa Hat!",
+                                  "★ Evento Natal: Derrote o Krampus Gélido Lv.30 para ganhar o Gorro de Natal!"),
+                        evCol);
+                }
 
                 ImGui.Spacing();
                 var innerW = UiCard.InnerWidth;
@@ -1357,15 +1389,16 @@ public sealed class DashboardWindow : Window
                 }
 
                 var isBossCasting = !boss.IsEnded && !string.IsNullOrEmpty(boss.BossCastName);
-                if (isBossCasting)
+                if (!boss.IsEnded)
                 {
                     ImGui.Dummy(new Vector2(0, 5f));
-                    MiniBossRenderer.DrawBossCastBanner(
+                    MiniBossRenderer.DrawBossCastSlot(
                         innerW,
-                        boss.BossCastName,
+                        isBossCasting ? boss.BossCastName : string.Empty,
                         boss.BossCastProgress,
                         sim.AnimTimeSec,
-                        L.T("[ USE SHIELD! ]", "[ USE ESCUDO! ]"));
+                        L.T("[ USE SHIELD! ]", "[ USE ESCUDO! ]"),
+                        L.T("BOSS CAST BAR  •  Ready", "CAST DO BOSS  •  Aguardando"));
                 }
 
                 ImGui.Dummy(new Vector2(0, 6f));
@@ -1442,6 +1475,12 @@ public sealed class DashboardWindow : Window
                 {
                     if (boss.Defeated)
                     {
+                        if (boss.BossType == MiniBossRenderer.ChristmasBossType)
+                        {
+                            UiControls.TextWrappedColored(Theme.YellowMain, L.T(
+                                "★ SANTA RESCUED!! Starlight Santa Hat unlocked in your Wardrobe!",
+                                "★ PAPAI NOEL SALVO!! Gorro de Natal desbloqueado no Guarda-Roupa!"));
+                        }
                         ImGui.TextColored(Theme.GreenAccent, L.T(
                             $"Reward: +{boss.RewardCoins} Coins  •  +{boss.RewardXp} XP!",
                             $"Recompensa: +{boss.RewardCoins} Moedas  •  +{boss.RewardXp} XP!"));
@@ -1511,33 +1550,23 @@ public sealed class DashboardWindow : Window
         using (UiCard.Begin(L.T("Floating Pet HUD", "HUD Flutuante do Pet")))
         {
             var showHud = cfg.ShowHud;
-            if (UiControls.SettingToggleRow("show_hud",
-                L.T("Show floating Pet HUD", "Mostrar HUD flutuante do Pet"), ref showHud,
-                L.T("Display your animated companion directly over the game screen.", "Exibe seu mascote animado diretamente sobre a tela do jogo.")))
+            if (UiControls.SettingToggleRow("show_hud", L.T("Show floating Pet HUD", "Mostrar HUD flutuante do Pet"), ref showHud))
             { cfg.ShowHud = showHud; cfg.Save(); }
 
             var transparent = cfg.TransparentHud;
-            if (UiControls.SettingToggleRow("transparent_hud",
-                L.T("Transparent / borderless HUD background", "Fundo transparente / sem borda"), ref transparent,
-                L.T("Hides the HUD window frame so only your pet floats freely.", "Esconde a moldura da janela para apenas o pet flutuar livremente.")))
+            if (UiControls.SettingToggleRow("transparent_hud", L.T("Transparent / borderless background", "Fundo transparente / sem borda"), ref transparent))
             { cfg.TransparentHud = transparent; cfg.Save(); }
 
             var lockPos = cfg.LockHudPosition;
-            if (UiControls.SettingToggleRow("lock_hud",
-                L.T("Lock HUD position", "Travar posição do HUD"), ref lockPos,
-                L.T("Prevents accidental dragging while playing.", "Evita arrastar o pet sem querer enquanto joga.")))
+            if (UiControls.SettingToggleRow("lock_hud", L.T("Lock HUD position", "Travar posição do HUD"), ref lockPos))
             { cfg.LockHudPosition = lockPos; cfg.Save(); }
 
             var hideCutscene = cfg.HideHudInCutscene;
-            if (UiControls.SettingToggleRow("hide_cutscene",
-                L.T("Auto-hide HUD during cutscenes", "Esconder HUD durante cutscenes"), ref hideCutscene,
-                L.T("Keeps story scenes clean and unobstructed.", "Mantém cenas da história limpas e sem obstruções.")))
+            if (UiControls.SettingToggleRow("hide_cutscene", L.T("Auto-hide during cutscenes", "Esconder durante cutscenes"), ref hideCutscene))
             { cfg.HideHudInCutscene = hideCutscene; cfg.Save(); }
 
             var scale = cfg.HudScale;
-            if (UiControls.SettingSliderRow("hud_scale",
-                L.T("HUD Scale", "Tamanho do HUD"), ref scale, 0.75f, 1.60f, "%.2fx",
-                L.T("Adjusts the size of your floating companion on screen.", "Ajusta o tamanho do seu mascote flutuante na tela.")))
+            if (UiControls.SettingSliderRow("hud_scale", L.T("HUD Scale", "Tamanho do HUD"), ref scale, 0.75f, 1.60f, "%.2fx"))
             { cfg.HudScale = scale; cfg.Save(); }
         }
         var hudCardMax = new Vector2(hudCardMin.X + ImGui.GetContentRegionAvail().X, ImGui.GetCursorScreenPos().Y - 10f);
@@ -1545,24 +1574,18 @@ public sealed class DashboardWindow : Window
 
         Plugin.Tutorial.ScrollHereIfTargeted("settings_inter_card");
         var interCardMin = ImGui.GetCursorScreenPos();
-        using (UiCard.Begin(L.T("Companion Display & Interactions", "Exibição e Interações do Pet")))
+        using (UiCard.Begin(L.T("Display & Interactions", "Exibição e Interações")))
         {
             var quickBtns = cfg.ShowHudQuickButtons;
-            if (UiControls.SettingToggleRow("quick_btns",
-                L.T("Show quick care buttons under pet", "Mostrar botões rápidos abaixo do pet"), ref quickBtns,
-                L.T("Adds compact Feed & Headpat shortcuts beneath the HUD.", "Adiciona atalhos compactos de Comida e Carinho abaixo do HUD.")))
+            if (UiControls.SettingToggleRow("quick_btns", L.T("Show quick care buttons under pet", "Mostrar botões rápidos abaixo do pet"), ref quickBtns))
             { cfg.ShowHudQuickButtons = quickBtns; cfg.Save(); }
 
             var bubbles = cfg.ShowSpeechBubbles;
-            if (UiControls.SettingToggleRow("speech_bubbles",
-                L.T("Show speech bubbles", "Mostrar balões de fala"), ref bubbles,
-                L.T("Displays reactions when you clear duties, level up, or pet them.", "Mostra reações ao concluir conteúdos, subir de nível ou fazer carinho.")))
+            if (UiControls.SettingToggleRow("speech_bubbles", L.T("Show speech bubbles", "Mostrar balões de fala"), ref bubbles))
             { cfg.ShowSpeechBubbles = bubbles; cfg.Save(); }
 
             var showWeapon = cfg.ShowJobWeapon;
-            if (UiControls.SettingToggleRow("job_weapon",
-                L.T("Equip player's current Job weapon & tools", "Equipar arma da Job e ferramentas de craft/coleta"), ref showWeapon,
-                L.T("Your pet carries your Job's weapon on its back and draws it in combat, crafting, or gathering!", "Seu pet carrega a arma da sua Job nas costas e saca em combate, craft ou coleta!")))
+            if (UiControls.SettingToggleRow("job_weapon", L.T("Equip Job weapon & tools", "Equipar arma da Job e ferramentas"), ref showWeapon))
             { cfg.ShowJobWeapon = showWeapon; cfg.Save(); }
         }
         var interCardMax = new Vector2(interCardMin.X + ImGui.GetContentRegionAvail().X, ImGui.GetCursorScreenPos().Y - 10f);
@@ -1584,22 +1607,17 @@ public sealed class DashboardWindow : Window
             UiControls.InsetNote(statusTxt, statusCol);
 
             var mpEnabled = cfg.MultiplayerEnabled;
-            if (UiControls.SettingToggleRow("mp_enabled",
-                L.T("Enable PetFrenzy Multiplayer", "Ativar Multiplayer do PetFrenzy"), ref mpEnabled,
-                L.T("See other players' animated pets live in your zone and party.", "Veja os pets animados de outros jogadores ao vivo na sua área e party.")))
+            if (UiControls.SettingToggleRow("mp_enabled", L.T("Enable Multiplayer", "Ativar Multiplayer"), ref mpEnabled))
             { cfg.MultiplayerEnabled = mpEnabled; cfg.Save(); }
 
             if (cfg.MultiplayerEnabled)
             {
                 var shareOwn = cfg.MultiplayerShareOwnPet;
-                if (UiControls.SettingToggleRow("mp_share",
-                    L.T("Share my pet with nearby & party players", "Mostrar meu pet para jogadores próximos e da party"), ref shareOwn))
+                if (UiControls.SettingToggleRow("mp_share", L.T("Share my pet with others", "Mostrar meu pet para outros jogadores"), ref shareOwn))
                 { cfg.MultiplayerShareOwnPet = shareOwn; cfg.Save(); }
 
                 var showWorld = cfg.MultiplayerShowWorldPets;
-                if (UiControls.SettingToggleRow("mp_world",
-                    L.T("Show nearby players' pets above their names", "Mostrar pets de jogadores da área acima do nome"), ref showWorld,
-                    L.T("Displays a mini live pet floating above other PetFrenzy users in your zone.", "Exibe um mini pet ao vivo flutuando acima do nome de outros usuários na mesma região.")))
+                if (UiControls.SettingToggleRow("mp_world", L.T("Show nearby pets above names", "Mostrar pets na área acima do nome"), ref showWorld))
                 { cfg.MultiplayerShowWorldPets = showWorld; cfg.Save(); }
 
                 if (cfg.MultiplayerShowWorldPets)
@@ -1650,9 +1668,7 @@ public sealed class DashboardWindow : Window
                 }
 
                 var showParty = cfg.MultiplayerShowPartyPets;
-                if (UiControls.SettingToggleRow("mp_party",
-                    L.T("Show Party members' pets as draggable HUDs", "Mostrar pets da Party livres na tela (arrastáveis)"), ref showParty,
-                    L.T("Each party friend's pet appears as its own movable HUD you can drag anywhere!", "O pet de cada amigo na party aparece na sua tela e você pode arrastar para onde quiser!")))
+                if (UiControls.SettingToggleRow("mp_party", L.T("Show Party pets as draggable HUDs", "Mostrar pets da Party livres na tela"), ref showParty))
                 { cfg.MultiplayerShowPartyPets = showParty; cfg.Save(); }
 
                 if (cfg.MultiplayerShowPartyPets)
@@ -1743,6 +1759,7 @@ public sealed class DashboardWindow : Window
             Name = "Milly",
             IsHatched = true,
             Level = 100,
+            EquippedAccessory = ChristmasDecor.IsChristmasEventActive ? PetAccessory.SantaHat : PetAccessory.None,
         };
         var mascotMood = aboutKittyPettedSec > 0f ? PetMood.Petted : PetMood.Happy;
         if (PetCanvasRenderer.DrawPetCanvas("##AboutKittyCanvas", mascot, mascotMood, sim.AnimTimeSec, 0f, canvasSz, interactive: true))
@@ -1797,8 +1814,8 @@ public sealed class DashboardWindow : Window
 
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + UiCard.InnerWidth);
             ImGui.TextUnformatted(L.T(
-                "PetFrenzy brings a lively, animated Tamagotchi companion right onto your FFXIV screen! Hatch your pet, feed it, equip it with your current Job's weapon or crafting/gathering tool, and earn Pet Coins & XP from virtually every activity in Eorzea — from Roulettes, Dungeons, Trials, Raids and PvP to FATEs, Bozja, Eureka, Occult Crescent, Cosmic Exploration, Crafting and Gathering.",
-                "O PetFrenzy traz um mascote Tamagotchi animado direto para a sua tela do FFXIV! Choque seu ovo, alimente-o, veja ele empunhando a arma da sua Job ou ferramenta de craft/coleta e ganhe Moedas e XP em praticamente todo conteúdo de Eorzea — de Roletas, Dungeons, Trials, Raids e PvP até FATEs, Bozja, Eureka, Occult Crescent, Exploração Cósmica, Craft e Coleta."));
+                "Animated Eorzea Tamagotchi for FFXIV with Live Multiplayer, 8-Player Co-op Mini-Bosses, all 43 Job weapons, and full Wardrobe customization.",
+                "Tamagotchi animado de Eorzea para FFXIV com Multiplayer ao vivo, Mini-Bosses Co-op até 8 jogadores, armas das 43 jobs e Guarda-Roupa completo."));
             ImGui.PopTextWrapPos();
         }
 

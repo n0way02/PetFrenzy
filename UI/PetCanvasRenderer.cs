@@ -1041,6 +1041,38 @@ public static class PetCanvasRenderer
                 dl.AddCircleFilled(bCenter + new Vector2(0, -0.5f * s), 1.4f * s, Theme.Rgba(0.20f, 0.62f, 1.0f));
                 break;
             }
+            case PetAccessory.SantaHat:
+            {
+                var crimson = Theme.Rgba(0.88f, 0.12f, 0.18f);
+                var crimsonDark = Theme.Rgba(0.64f, 0.07f, 0.12f);
+                var furWhite = Theme.Rgba(0.98f, 0.98f, 1.00f);
+                var pomBob = MathF.Sin(t * 4.2f) * 1.8f * s;
+
+                // Main red Santa cone + playful drooping tail on the right!
+                var baseL = headTop + new Vector2(-15.5f * s, 0.5f * s);
+                var baseR = headTop + new Vector2(15.5f * s, 0.5f * s);
+                var peak = headTop + new Vector2(2f * s, -22f * s);
+                var droopTip = headTop + new Vector2(22f * s, -9f * s + pomBob);
+
+                dl.AddTriangleFilled(baseL, peak, baseR, crimson);
+                dl.AddTriangleFilled(peak, droopTip, headTop + new Vector2(12f * s, -6f * s), crimsonDark);
+                dl.AddLine(baseL, peak, outline, 1.8f * s);
+                dl.AddLine(peak, droopTip, outline, 1.8f * s);
+                dl.AddLine(droopTip, baseR, outline, 1.6f * s);
+
+                // Thick fluffy white fur trim along the base!
+                dl.AddRectFilled(headTop + new Vector2(-17f * s, -3.5f * s), headTop + new Vector2(17f * s, 3.2f * s), furWhite, 3.5f * s);
+                dl.AddCircleFilled(headTop + new Vector2(-13f * s, 0f), 4.2f * s, furWhite, 12);
+                dl.AddCircleFilled(headTop + new Vector2(-5f * s, -0.5f * s), 4.6f * s, furWhite, 12);
+                dl.AddCircleFilled(headTop + new Vector2(4f * s, -0.5f * s), 4.6f * s, furWhite, 12);
+                dl.AddCircleFilled(headTop + new Vector2(13f * s, 0f), 4.2f * s, furWhite, 12);
+                dl.AddRect(headTop + new Vector2(-17f * s, -3.5f * s), headTop + new Vector2(17f * s, 3.2f * s), outline, 3.5f * s, ImDrawFlags.None, 1.4f * s);
+
+                // Bouncy fluffy white pom-pom at the drooping tip!
+                dl.AddCircleFilled(droopTip + new Vector2(2f * s, 1.5f * s), 5.2f * s, furWhite, 14);
+                dl.AddCircle(droopTip + new Vector2(2f * s, 1.5f * s), 5.2f * s, outline, 14, 1.5f * s);
+                break;
+            }
         }
     }
 

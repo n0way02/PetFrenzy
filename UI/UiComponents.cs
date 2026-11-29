@@ -65,6 +65,9 @@ public sealed class UiCard : IDisposable
         dl.AddRect(cardOrigin, cardEnd, Theme.Rgba(0.62f, 0.42f, 0.96f, 0.28f), rounding, ImDrawFlags.None, 1f);
         dl.ChannelsMerge();
 
+        // Festive Christmas snow cap, hanging icicles & holly sprig on top of every card!
+        ChristmasDecor.DrawCardSnowCap(dl, cardOrigin, cardEnd, scale);
+
         ImGui.SetCursorScreenPos(new Vector2(cardOrigin.X, cardEnd.Y));
         ImGui.Dummy(new Vector2(cardWidth, 0f));
         ImGui.Dummy(new Vector2(0, CardGap * scale));

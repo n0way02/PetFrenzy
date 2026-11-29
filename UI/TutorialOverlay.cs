@@ -286,6 +286,7 @@ public sealed class TutorialOverlay
                 Name = "Milly",
                 IsHatched = true,
                 Level = 100,
+                EquippedAccessory = ChristmasDecor.IsChristmasEventActive ? PetAccessory.SantaHat : PetAccessory.None,
             };
             PetCanvasRenderer.DrawPetCanvas("##TutMilly", milly, step.MillyMood, Plugin.Sim.AnimTimeSec, 0f, 114f, interactive: false);
             ImGui.TextColored(Theme.YellowMain, "   Milly ♥");

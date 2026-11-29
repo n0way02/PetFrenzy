@@ -134,17 +134,18 @@ public sealed class MiniBossHudWindow : Window
                     glowBorder: lbReady);
             }
 
-            // Telegraphed Boss Cast Warning Card (spacious, never squished!)
+            // Fixed-height Boss Cast Slot (always reserved while fighting so skill buttons NEVER jump!)
             var isBossCasting = !boss.IsEnded && !string.IsNullOrEmpty(boss.BossCastName);
-            if (isBossCasting)
+            if (!boss.IsEnded)
             {
                 ImGui.Dummy(new Vector2(0, 5f));
-                MiniBossRenderer.DrawBossCastBanner(
+                MiniBossRenderer.DrawBossCastSlot(
                     arenaW,
-                    boss.BossCastName,
+                    isBossCasting ? boss.BossCastName : string.Empty,
                     boss.BossCastProgress,
                     t,
-                    L.T("[ USE SHIELD! ]", "[ USE ESCUDO! ]"));
+                    L.T("[ USE SHIELD! ]", "[ USE ESCUDO! ]"),
+                    L.T("BOSS CAST BAR  •  Ready", "CAST DO BOSS  •  Aguardando"));
             }
 
             ImGui.Dummy(new Vector2(0, 5f));
@@ -242,6 +243,12 @@ public sealed class MiniBossHudWindow : Window
             {
                 if (boss.Defeated)
                 {
+                    if (boss.BossType == MiniBossRenderer.ChristmasBossType)
+                    {
+                        ImGui.TextColored(Theme.YellowMain, L.T(
+                            "★ SANTA RESCUED!! Starlight Santa Hat unlocked in your Wardrobe!",
+                            "★ PAPAI NOEL SALVO!! Gorro de Natal desbloqueado no Guarda-Roupa!"));
+                    }
                     ImGui.TextColored(Theme.GreenAccent, L.T(
                         $"★ Reward: +{boss.RewardCoins} Coins  •  +{boss.RewardXp} XP!",
                         $"★ Recompensa: +{boss.RewardCoins} Moedas  •  +{boss.RewardXp} XP!"));
