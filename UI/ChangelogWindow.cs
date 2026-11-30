@@ -21,6 +21,35 @@ public sealed class ChangelogWindow : Window
     private static readonly ReleaseEntry[] Releases =
     [
         new(
+            Version: "1.2.1.0",
+            TitleEn: "Cloud Save & Faster Update Alerts",
+            TitlePt: "Cloud Save & Alertas Rápidos de Update",
+            DateEn: "Nov 30, 2026",
+            DatePt: "30 Nov, 2026",
+            IsNew: true,
+            Categories:
+            [
+                new("★", "Cloud Save", "Backup na Nuvem", new Vector4(0.14f, 0.48f, 0.52f, 0.48f),
+                    [
+                        "NEW CLOUD SAVE: Your companion's progress is now automatically backed up to the Cloud (tied to your character ID) every 15 minutes and on logout!",
+                        "AUTO-RESTORE: Format Windows or switch PCs without losing anything — PetFrenzy automatically detects a fresh save and restores your pet, level, coins & cosmetics!",
+                        "Manual 'Save to Cloud Now' & 'Restore from Cloud' buttons added in HUD & Settings (+ new step in Milly's tutorial).",
+                    ],
+                    [
+                        "NOVO CLOUD SAVE: O progresso do seu pet agora é salvo automaticamente na Nuvem (vinculado ao ID do seu personagem) a cada 15 minutos e ao deslogar!",
+                        "RESTAURAÇÃO AUTOMÁTICA: Formatou o PC ou trocou de máquina? O PetFrenzy detecta o save zerado e restaura seu pet, nível, moedas e cosméticos sozinho!",
+                        "Botões manuais 'Salvar na Nuvem Agora' e 'Restaurar da Nuvem' adicionados em HUD & Settings (+ novo passo no tutorial da Milly).",
+                    ]),
+                new("◆", "Improvements", "Melhorias", new Vector4(0.39f, 0.16f, 0.78f, 0.40f),
+                    [
+                        "Update checker now checks every 2 minutes in the background (zero FPS impact) so your pet notifies you right away when a new version drops!",
+                    ],
+                    [
+                        "Verificador de atualizações agora checa a cada 2 minutos em segundo plano (zero impacto no FPS) para o seu pet te avisar bem rápido quando sair versão nova!",
+                    ]),
+            ]),
+
+        new(
             Version: "1.2.0.0",
             TitleEn: "Starlight Christmas Event — Rescue Santa!",
             TitlePt: "Evento de Natal — Salve o Papai Noel!",

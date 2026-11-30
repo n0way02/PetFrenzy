@@ -1709,6 +1709,89 @@ public sealed class DashboardWindow : Window
         var mpCardMax = new Vector2(mpCardMin.X + ImGui.GetContentRegionAvail().X, ImGui.GetCursorScreenPos().Y - 10f);
         Plugin.Tutorial.RegisterTargetRect("settings_mp_card", mpCardMin, mpCardMax);
 
+        Plugin.Tutorial.ScrollHereIfTargeted("settings_cloud_card");
+        var cloudCardMin = ImGui.GetCursorScreenPos();
+        using (UiCard.Begin(L.T("Cloud Save (Auto-Backup)", "Cloud Save (Backup na Nuvem)")))
+        {
+            var cloud = Plugin.CloudSave;
+            var cloudEnabled = cfg.CloudSaveEnabled;
+            if (UiControls.SettingToggleRow("cloud_save_enabled",
+                L.T("Auto-backup pet progress to Cloud", "Salvar progresso do pet automaticamente na Nuvem"),
+                ref cloudEnabled,
+                L.T("Tied to your character ID. Automatically restores your pet if you format or switch PCs.",
+                    "Vinculado ao ID do seu personagem. Restaura seu pet automaticamente se você formatar ou trocar de PC.")))
+            {
+                cfg.CloudSaveEnabled = cloudEnabled;
+                cfg.Save();
+            }
+
+            string cloudStatus;
+            Vector4 cloudCol;
+            if (cloud.IsBusy)
+            {
+                cloudStatus = L.T("● Syncing with Cloud...", "● Sincronizando com a Nuvem...");
+                cloudCol = Theme.YellowMain;
+            }
+            else if (!string.IsNullOrEmpty(cloud.LastError))
+            {
+                cloudStatus = L.T($"● {cloud.LastStatusEn} ({cloud.LastError})", $"● {cloud.LastStatusPt} ({cloud.LastError})");
+                cloudCol = new Vector4(0.95f, 0.42f, 0.45f, 1f);
+            }
+            else if (cloud.LastSavedUtc.HasValue)
+            {
+                var mins = (int)Math.Max(0, (DateTime.UtcNow - cloud.LastSavedUtc.Value).TotalMinutes);
+                var agoEn = mins == 0 ? "just now" : $"{mins}m ago";
+                var agoPt = mins == 0 ? "agora há pouco" : $"há {mins} min";
+                cloudStatus = L.T($"● Last backup: {agoEn}  •  {cloud.LastStatusEn}", $"● Último backup: {agoPt}  •  {cloud.LastStatusPt}");
+                cloudCol = new Vector4(0.29f, 0.87f, 0.50f, 1f);
+            }
+            else if (!string.IsNullOrEmpty(cloud.LastStatusEn))
+            {
+                cloudStatus = "● " + L.T(cloud.LastStatusEn, cloud.LastStatusPt);
+                cloudCol = new Vector4(0.29f, 0.87f, 0.50f, 1f);
+            }
+            else
+            {
+                cloudStatus = L.T("● Ready (backs up automatically every 15m and on logout)", "● Pronto (salva automaticamente a cada 15 min e ao deslogar)");
+                cloudCol = Theme.TextMuted;
+            }
+            UiControls.InsetNote(cloudStatus, cloudCol);
+
+            ImGui.Dummy(new Vector2(0, 2f));
+            var btnW = MathF.Max(140f, (UiCard.InnerWidth - 10f) * 0.5f);
+            ImGui.BeginDisabled(cloud.IsBusy || !PetCloudSaveService.HasValidIdentity);
+            if (ImGui.Button(L.T("Save to Cloud Now", "Salvar na Nuvem Agora") + "##cloud_save_now", new Vector2(btnW, 30f)))
+            {
+                confirmCloudRestoreUntil = DateTime.MinValue;
+                cloud.TriggerManualSave();
+            }
+            ImGui.SameLine(0, 10f);
+
+            var confirmingRestore = DateTime.UtcNow < confirmCloudRestoreUntil;
+            var restoreLabel = confirmingRestore
+                ? L.T("Click again to overwrite local!", "Clique novamente para substituir local!")
+                : L.T("Restore from Cloud", "Restaurar da Nuvem");
+            if (confirmingRestore)
+                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.80f, 0.24f, 0.28f, 1f));
+            if (ImGui.Button(restoreLabel + "##cloud_restore_now", new Vector2(btnW, 30f)))
+            {
+                if (confirmingRestore)
+                {
+                    confirmCloudRestoreUntil = DateTime.MinValue;
+                    cloud.TriggerManualRestore();
+                }
+                else
+                {
+                    confirmCloudRestoreUntil = DateTime.UtcNow.AddSeconds(5);
+                }
+            }
+            if (confirmingRestore)
+                ImGui.PopStyleColor();
+            ImGui.EndDisabled();
+        }
+        var cloudCardMax = new Vector2(cloudCardMin.X + ImGui.GetContentRegionAvail().X, ImGui.GetCursorScreenPos().Y - 10f);
+        Plugin.Tutorial.RegisterTargetRect("settings_cloud_card", cloudCardMin, cloudCardMax);
+
         using (UiCard.Begin(L.T("Chat Commands", "Comandos de Chat")))
         {
             UiControls.InsetNote(
@@ -1721,6 +1804,7 @@ public sealed class DashboardWindow : Window
     }
 
     private float aboutKittyPettedSec;
+    private DateTime confirmCloudRestoreUntil = DateTime.MinValue;
 
     private void DrawAboutTab()
     {

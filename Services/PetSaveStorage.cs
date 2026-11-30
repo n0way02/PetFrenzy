@@ -184,4 +184,30 @@ public static class PetSaveStorage
             return false;
         }
     }
+
+    public static string SerializeToJson(PetStateData pet)
+    {
+        lock (IoLock)
+        {
+            return JsonSerializer.Serialize(pet, JsonOpts);
+        }
+    }
+
+    public static bool TryDeserializeFromJson(string json, out PetStateData pet)
+    {
+        pet = null!;
+        if (string.IsNullOrWhiteSpace(json)) return false;
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<PetStateData>(json, JsonOpts);
+            if (parsed == null) return false;
+            pet = parsed;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "[PetFrenzy] Failed to deserialize cloud save JSON.");
+            return false;
+        }
+    }
 }

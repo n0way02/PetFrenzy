@@ -119,6 +119,15 @@ public sealed class TutorialOverlay
             MillyMood: PetMood.Celebrating),
 
         new(
+            TargetKey: "settings_cloud_card",
+            RequiredTabKey: "tab_settings",
+            TitleEn: "10. Cloud Save — Never Lose Your Pet!",
+            TitlePt: "10. Cloud Save — Nunca Perca Seu Pet!",
+            BodyEn: "Your pet's progress is automatically backed up to the Cloud (tied to your character ID) every 15 minutes and when you log out!\n• If you ever format Windows or switch PCs, PetFrenzy automatically restores your pet, level, coins, and all unlocked hats/wings!\n• You can also click 'Save to Cloud Now' or 'Restore from Cloud' anytime right here.",
+            BodyPt: "O progresso do seu pet é salvo automaticamente na Nuvem (vinculado ao ID do seu personagem) a cada 15 minutos e ao deslogar!\n• Se você formatar o PC ou trocar de máquina, o PetFrenzy restaura seu pet, nível, moedas e todos os chapéus/asas automaticamente!\n• Você também pode clicar em 'Salvar na Nuvem Agora' ou 'Restaurar da Nuvem' aqui quando quiser.",
+            MillyMood: PetMood.Happy),
+
+        new(
             TargetKey: "",
             RequiredTabKey: "tab_mypet",
             TitleEn: "You're All Set! Have Fun! ♥",

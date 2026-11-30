@@ -23,6 +23,9 @@ public sealed class Configuration : IPluginConfiguration
     /// <summary>When true, automatically shows the "What's New" changelog once whenever PetFrenzy updates.</summary>
     public bool AutoShowChangelogOnUpdate { get; set; } = true;
 
+    /// <summary>When true, automatically backs up PetStateData to the Discloud/Firebase Cloud Save service and restores on fresh installs.</summary>
+    public bool CloudSaveEnabled { get; set; } = true;
+
     /// <summary>Floating HUD visibility and appearance (stored in PetFrenzy.json).</summary>
     public bool ShowHud { get; set; } = true;
     public bool TransparentHud { get; set; } = true;

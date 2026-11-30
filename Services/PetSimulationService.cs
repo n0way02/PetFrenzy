@@ -1219,6 +1219,8 @@ public sealed unsafe class PetSimulationService : IDisposable
         Say(line, durationSec);
     }
 
+    public void ShowExternalBubble(string line, float durationSec = 5f) => Say(line, durationSec);
+
     private void Say(string line, float durationSec)
     {
         SpeechBubble = line;

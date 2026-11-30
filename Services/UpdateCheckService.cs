@@ -15,7 +15,7 @@ public sealed class UpdateCheckService : IDisposable
 {
     private const string ManifestUrl = "https://n0wayplugins.discloud.app/repo.json";
     private static readonly TimeSpan InitialDelay = TimeSpan.FromSeconds(12);
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(2);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {

@@ -35,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
     public static PetMultiplayerService Multiplayer { get; private set; } = null!;
     public static TutorialOverlay Tutorial { get; private set; } = null!;
     public static UpdateCheckService UpdateChecker { get; private set; } = null!;
+    public static PetCloudSaveService CloudSave { get; private set; } = null!;
     public static Plugin Instance { get; private set; } = null!;
 
     private readonly WindowSystem windowSystem = new("PetFrenzy");
@@ -58,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
         Multiplayer = new PetMultiplayerService();
         Tutorial = new TutorialOverlay();
         UpdateChecker = new UpdateCheckService();
+        CloudSave = new PetCloudSaveService();
         worldOverlay = new MultiplayerWorldOverlay();
 
         dashboardWindow = new DashboardWindow();
@@ -176,6 +178,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandAlias);
 
         windowSystem.RemoveAllWindows();
+        CloudSave.Dispose();
         UpdateChecker.Dispose();
         Multiplayer.Dispose();
         Sim.Dispose();
