@@ -36,6 +36,8 @@ public sealed class Plugin : IDalamudPlugin
     public static TutorialOverlay Tutorial { get; private set; } = null!;
     public static UpdateCheckService UpdateChecker { get; private set; } = null!;
     public static PetCloudSaveService CloudSave { get; private set; } = null!;
+    public static PetAchievementService Achievements { get; private set; } = null!;
+    public static PetPvpService Pvp { get; private set; } = null!;
     public static Plugin Instance { get; private set; } = null!;
 
     private readonly WindowSystem windowSystem = new("PetFrenzy");
@@ -44,6 +46,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MultiplayerWorldOverlay worldOverlay;
     private readonly PartyPetHudWindow[] partyHudWindows;
     private readonly MiniBossHudWindow miniBossHudWindow;
+    private readonly PvpBattleWindow pvpBattleWindow;
+    private readonly PvpMatchFoundWindow pvpMatchFoundWindow;
     private readonly ChangelogWindow changelogWindow;
     private readonly SantaRewardWindow santaRewardWindow;
     private bool changelogCheckedThisSession;
@@ -60,6 +64,8 @@ public sealed class Plugin : IDalamudPlugin
         Tutorial = new TutorialOverlay();
         UpdateChecker = new UpdateCheckService();
         CloudSave = new PetCloudSaveService();
+        Achievements = new PetAchievementService();
+        Pvp = new PetPvpService();
         worldOverlay = new MultiplayerWorldOverlay();
 
         dashboardWindow = new DashboardWindow();
@@ -77,6 +83,12 @@ public sealed class Plugin : IDalamudPlugin
 
         miniBossHudWindow = new MiniBossHudWindow();
         windowSystem.AddWindow(miniBossHudWindow);
+
+        pvpBattleWindow = new PvpBattleWindow();
+        windowSystem.AddWindow(pvpBattleWindow);
+
+        pvpMatchFoundWindow = new PvpMatchFoundWindow();
+        windowSystem.AddWindow(pvpMatchFoundWindow);
 
         changelogWindow = new ChangelogWindow();
         windowSystem.AddWindow(changelogWindow);
@@ -160,11 +172,16 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
 
+        // Show PvP Battle Window & LoL-style Match Found Ready Check popup
+        pvpBattleWindow.IsOpen = ClientState.IsLoggedIn && !hideForCutscene && Pvp.BattleWindowOpen && Pvp.ActiveBattle != null;
+        pvpMatchFoundWindow.IsOpen = ClientState.IsLoggedIn && !hideForCutscene && Pvp.IsReadyCheckActive && Pvp.PendingReadyOpponent != null;
+
         // Draw other zone players' pets above their in-game nameplates
         worldOverlay.Draw();
 
         Tutorial.BeginFrame();
         windowSystem.Draw();
+        Achievements.DrawToastOverlay();
         Tutorial.Draw(dashboardWindow.IsOpen);
     }
 
@@ -178,6 +195,8 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandAlias);
 
         windowSystem.RemoveAllWindows();
+        Pvp.Dispose();
+        Achievements.Dispose();
         CloudSave.Dispose();
         UpdateChecker.Dispose();
         Multiplayer.Dispose();

@@ -56,6 +56,13 @@ public enum PetAccessory
     CelestialDiadem = 11,
     PoliceCap = 12,
     SantaHat = 13,
+    // Achievement-Exclusive Hats (never sold in Shop)
+    GladiatorHelm = 14,
+    LaurelWreath = 15,
+    GoldenChefCrown = 16,
+    BossHorns = 17,
+    LegendTiara = 18,
+    SeptaCrown = 19,
 }
 
 public readonly record struct FoodItem(
@@ -171,6 +178,21 @@ public sealed class PetStateData
     public int SnacksEaten { get; set; }
     public int PetsReceived { get; set; }
 
+    // Mini-Boss, Pet PvP & Achievements stats
+    public int MiniBossesDefeated { get; set; }
+    public int PetPvpWins { get; set; }
+    public int PetPvpLosses { get; set; }
+    public int PetPvpWinStreak { get; set; }
+    public int PetPvpBestStreak { get; set; }
+    public int PetPvpUltimateFinishes { get; set; }
+    public HashSet<string> PetPvpRolesWon { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> JobsPlayed { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> UnlockedAchievements { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> UnlockedTitles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string EquippedTitle { get; set; } = string.Empty;
+    public HashSet<string> UltimatesCleared { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public int TotalUltimateClears { get; set; }
+
     public PetStage Stage
     {
         get
@@ -223,6 +245,13 @@ public sealed class PetStateData
         UnlockedWeaponSkins ??= [WeaponSkin.Default];
         UnlockedWeaponSkins.Add(WeaponSkin.Default);
         if (EquippedWeaponSkin != WeaponSkin.Default) UnlockedWeaponSkins.Add(EquippedWeaponSkin);
+
+        PetPvpRolesWon ??= new(StringComparer.OrdinalIgnoreCase);
+        JobsPlayed ??= new(StringComparer.OrdinalIgnoreCase);
+        UnlockedAchievements ??= new(StringComparer.OrdinalIgnoreCase);
+        UnlockedTitles ??= new(StringComparer.OrdinalIgnoreCase);
+        EquippedTitle ??= string.Empty;
+        UltimatesCleared ??= new(StringComparer.OrdinalIgnoreCase);
 
         // Guard against zero-alpha custom colors (e.g. older save before Vector4 field serialization)
         if (CustomBodyColor.W <= 0.01f || CustomAccentColor.W <= 0.01f || CustomDetailColor.W <= 0.01f)

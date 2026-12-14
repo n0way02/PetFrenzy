@@ -5,17 +5,17 @@ namespace PetFrenzy.UI;
 
 public static class Theme
 {
-    public static readonly Vector4 BgDark = new(0.067f, 0.012f, 0.141f, 0.96f);        // #110324
-    public static readonly Vector4 BgPanel = new(0.106f, 0.020f, 0.220f, 0.98f);       // #1B0538
-    public static readonly Vector4 BgSurface = new(0.137f, 0.031f, 0.278f, 1.00f);     // #230847
+    public static readonly Vector4 BgDark = new(0.055f, 0.024f, 0.105f, 0.98f);        // #0E061B
+    public static readonly Vector4 BgPanel = new(0.088f, 0.042f, 0.160f, 0.96f);       // #160B29
+    public static readonly Vector4 BgSurface = new(0.118f, 0.058f, 0.215f, 1.00f);     // #1E0F37
     public static readonly Vector4 PurpleMain = new(0.392f, 0.063f, 0.788f, 1.00f);    // #6410C9
-    public static readonly Vector4 PurpleBright = new(0.486f, 0.165f, 0.910f, 1.00f);  // #7C2AE8
-    public static readonly Vector4 PurpleSoft = new(0.392f, 0.063f, 0.788f, 0.35f);
+    public static readonly Vector4 PurpleBright = new(0.510f, 0.200f, 0.925f, 1.00f);  // #8233EC
+    public static readonly Vector4 PurpleSoft = new(0.392f, 0.063f, 0.788f, 0.32f);
     public static readonly Vector4 YellowMain = new(1.000f, 0.902f, 0.000f, 1.00f);    // #FFE600
     public static readonly Vector4 TextLight = new(0.914f, 0.914f, 0.914f, 1.00f);     // #E9E9E9
     public static readonly Vector4 TextWhite = new(1.000f, 1.000f, 1.000f, 1.00f);
-    public static readonly Vector4 TextMuted = new(0.760f, 0.710f, 0.870f, 1.00f);
-    public static readonly Vector4 BorderSoft = new(0.914f, 0.914f, 0.914f, 0.16f);
+    public static readonly Vector4 TextMuted = new(0.710f, 0.665f, 0.820f, 1.00f);
+    public static readonly Vector4 BorderSoft = new(0.557f, 0.255f, 0.945f, 0.26f);    // Crisp subtle violet border
     public static readonly Vector4 GreenAccent = new(0.290f, 0.871f, 0.502f, 1.00f);
     public static readonly Vector4 PinkAccent = new(0.980f, 0.440f, 0.620f, 1.00f);
     public static readonly Vector4 CyanAccent = new(0.220f, 0.780f, 0.970f, 1.00f);

@@ -144,8 +144,8 @@ public static class PetCanvasRenderer
         if (weaponStyle != JobWeaponStyle.None)
             JobWeaponRenderer.DrawBack(dl, petCenter, ps, weaponStyle, pet.EquippedWeaponSkin, isWeaponDrawn, timeSec);
 
-        // Draw back-layer outfits (Capes, Robe Mantle, Seraph Wings, Astral Dragon Wings) BEHIND pet body!
-        if (pet.EquippedOutfit is PetOutfit.HeroCape or PetOutfit.ArchmageRobe or PetOutfit.SeraphWings or PetOutfit.AstralWings)
+        // Draw back-layer outfits (Capes, Robe Mantle, Wings, Achievement Cloaks/Wings) BEHIND pet body!
+        if (pet.EquippedOutfit != PetOutfit.None)
             DrawOutfitBack(dl, petCenter, ps, pet.Species, pet.EquippedOutfit, timeSec);
 
         var (defBody, defAccent, defDetail) = PetStateData.DefaultPaletteFor(pet.Species);
@@ -178,8 +178,8 @@ public static class PetCanvasRenderer
                 break;
         }
 
-        // Draw front-layer outfits (Scarf, Red Necktie, Tuxedo, Hero Clasp, Knight Armor, Archmage Robe) ON pet body!
-        if (pet.EquippedOutfit is PetOutfit.CozyScarf or PetOutfit.RedNecktie or PetOutfit.DapperTux or PetOutfit.HeroCape or PetOutfit.KnightArmor or PetOutfit.ArchmageRobe)
+        // Draw front-layer outfits (Scarf, Tie, Tuxedos, Armor, Robes, Achievement Outfits) ON pet body!
+        if (pet.EquippedOutfit != PetOutfit.None)
             DrawOutfitFront(dl, petCenter, ps, pet.Species, pet.EquippedOutfit, timeSec);
 
         // Draw equipped hat / accessory on top of head
@@ -1073,6 +1073,117 @@ public static class PetCanvasRenderer
                 dl.AddCircle(droopTip + new Vector2(2f * s, 1.5f * s), 5.2f * s, outline, 14, 1.5f * s);
                 break;
             }
+            case PetAccessory.GladiatorHelm:
+            {
+                var gold = Theme.ColU32(Theme.YellowMain);
+                var steel = Theme.Rgba(0.74f, 0.78f, 0.86f);
+                var steelDark = Theme.Rgba(0.42f, 0.46f, 0.54f);
+                var plume = Theme.Rgba(0.92f, 0.16f, 0.24f);
+                var sway = MathF.Sin(t * 4.5f) * 2.0f * s;
+                // Tall red gladiator crest plume
+                dl.AddEllipseFilled(headTop + new Vector2(sway * 0.4f, -15f * s), new Vector2(5.5f * s, 9.5f * s), plume);
+                dl.AddEllipse(headTop + new Vector2(sway * 0.4f, -15f * s), new Vector2(5.5f * s, 9.5f * s), outline, 0f, 16, 1.3f * s);
+                // Helmet dome + golden trim
+                dl.AddEllipseFilled(headTop + new Vector2(0, -3f * s), new Vector2(15f * s, 9f * s), steel);
+                dl.AddRectFilled(headTop + new Vector2(-15f * s, -2f * s), headTop + new Vector2(15f * s, 2.5f * s), steelDark, 2f * s);
+                dl.AddLine(headTop + new Vector2(-15f * s, -2f * s), headTop + new Vector2(15f * s, -2f * s), gold, 2.2f * s);
+                dl.AddEllipse(headTop + new Vector2(0, -3f * s), new Vector2(15f * s, 9f * s), outline, 0f, 20, 1.4f * s);
+                break;
+            }
+            case PetAccessory.LaurelWreath:
+            {
+                var leafGold = Theme.Rgba(1.00f, 0.84f, 0.18f);
+                var leafBright = Theme.Rgba(1.00f, 0.96f, 0.55f);
+                for (var side = -1; side <= 1; side += 2)
+                {
+                    for (var k = 0; k < 5; k++)
+                    {
+                        var ang = (k / 4f) * 1.15f - 0.15f;
+                        var lx = side * (7f + k * 2.4f) * s;
+                        var ly = (1f - k * 2.8f) * s;
+                        dl.AddEllipseFilled(headTop + new Vector2(lx, ly), new Vector2(4.2f * s, 2.2f * s), k % 2 == 0 ? leafGold : leafBright);
+                        dl.AddEllipse(headTop + new Vector2(lx, ly), new Vector2(4.2f * s, 2.2f * s), outline, ang * side, 12, 1.0f * s);
+                    }
+                }
+                dl.AddCircleFilled(headTop + new Vector2(0, -1f * s), 3.4f * s, Theme.ColU32(Theme.CyanAccent));
+                dl.AddCircle(headTop + new Vector2(0, -1f * s), 3.4f * s, outline, 12, 1.2f * s);
+                break;
+            }
+            case PetAccessory.GoldenChefCrown:
+            {
+                var gold = Theme.ColU32(Theme.YellowMain);
+                var cream = Theme.Rgba(1.00f, 0.97f, 0.86f);
+                dl.AddCircleFilled(headTop + new Vector2(-8f * s, -12f * s), 6.5f * s, cream, 14);
+                dl.AddCircleFilled(headTop + new Vector2(0f, -15f * s), 7.5f * s, cream, 14);
+                dl.AddCircleFilled(headTop + new Vector2(8f * s, -12f * s), 6.5f * s, cream, 14);
+                dl.AddRectFilled(headTop + new Vector2(-12f * s, -9f * s), headTop + new Vector2(12f * s, 2f * s), gold, 3f * s);
+                dl.AddRect(headTop + new Vector2(-12f * s, -9f * s), headTop + new Vector2(12f * s, 2f * s), outline, 3f * s, ImDrawFlags.None, 1.4f * s);
+                dl.AddCircleFilled(headTop + new Vector2(0f, -3.5f * s), 2.8f * s, Theme.Rgba(0.95f, 0.22f, 0.34f));
+                break;
+            }
+            case PetAccessory.BossHorns:
+            {
+                var hornDark = Theme.Rgba(0.18f, 0.06f, 0.26f);
+                var glow = Theme.Rgba(0.96f, 0.20f, 0.68f, 0.75f + 0.25f * MathF.Sin(t * 4f));
+                for (var side = -1; side <= 1; side += 2)
+                {
+                    var p0 = headTop + new Vector2(side * 9f * s, 1f * s);
+                    var p1 = headTop + new Vector2(side * 20f * s, -8f * s);
+                    var p2 = headTop + new Vector2(side * 16f * s, -22f * s);
+                    var p3 = headTop + new Vector2(side * 13f * s, -4f * s);
+                    dl.AddTriangleFilled(p0, p1, p2, hornDark);
+                    dl.AddTriangleFilled(p0, p2, p3, hornDark);
+                    dl.AddLine(p0, p1, glow, 2.2f * s);
+                    dl.AddLine(p1, p2, glow, 2.2f * s);
+                    dl.AddCircleFilled(p2, 2.4f * s, glow);
+                }
+                break;
+            }
+            case PetAccessory.LegendTiara:
+            {
+                var silver = Theme.Rgba(0.90f, 0.95f, 1.00f);
+                var pL = headTop + new Vector2(-14f * s, 1f * s);
+                var pR = headTop + new Vector2(14f * s, 1f * s);
+                var pM = headTop + new Vector2(0f, -13f * s);
+                dl.AddTriangleFilled(pL, pM, pR, silver);
+                dl.AddTriangle(pL, pM, pR, outline, 1.4f * s);
+                // 3 Triple-Legend crystals
+                dl.AddCircleFilled(headTop + new Vector2(-7f * s, -3f * s), 2.4f * s, Theme.ColU32(Theme.YellowMain));
+                dl.AddCircleFilled(headTop + new Vector2(0f, -7.5f * s), 3.2f * s, Theme.ColU32(Theme.CyanAccent));
+                dl.AddCircleFilled(headTop + new Vector2(7f * s, -3f * s), 2.4f * s, Theme.ColU32(Theme.PinkAccent));
+                break;
+            }
+            case PetAccessory.SeptaCrown:
+            {
+                var gold = Theme.ColU32(Theme.YellowMain);
+                // Majestic 7-gem crown for clearing all 7 FFXIV Ultimates!
+                var pulse = 0.5f + 0.5f * MathF.Sin(t * 4.5f);
+                dl.AddCircleFilled(headTop + new Vector2(0, -10f * s), (18f + pulse * 3f) * s, Theme.Rgba(1f, 0.88f, 0.2f, 0.16f));
+                var bL = headTop + new Vector2(-15f * s, 2f * s);
+                var bR = headTop + new Vector2(15f * s, 2f * s);
+                dl.AddRectFilled(bL + new Vector2(0, -8f * s), bR, gold, 2f * s);
+                dl.AddTriangleFilled(bL + new Vector2(0, -7f * s), headTop + new Vector2(-13f * s, -17f * s), headTop + new Vector2(-5f * s, -7f * s), gold);
+                dl.AddTriangleFilled(headTop + new Vector2(-6f * s, -7f * s), headTop + new Vector2(0f, -21f * s), headTop + new Vector2(6f * s, -7f * s), gold);
+                dl.AddTriangleFilled(headTop + new Vector2(5f * s, -7f * s), headTop + new Vector2(13f * s, -17f * s), bR + new Vector2(0, -7f * s), gold);
+                dl.AddRect(bL + new Vector2(0, -8f * s), bR, outline, 2f * s, ImDrawFlags.None, 1.4f * s);
+
+                uint[] sevenGems =
+                [
+                    Theme.Rgba(1.00f, 0.68f, 0.12f), // UCoB
+                    Theme.Rgba(0.62f, 0.90f, 1.00f), // UWU
+                    Theme.Rgba(0.18f, 0.72f, 1.00f), // TEA
+                    Theme.Rgba(0.95f, 0.92f, 0.55f), // DSR
+                    Theme.Rgba(0.98f, 0.22f, 0.58f), // TOP
+                    Theme.Rgba(0.66f, 0.36f, 1.00f), // FRU
+                    Theme.Rgba(1.00f, 0.25f, 0.25f), // DMU
+                ];
+                for (var g = 0; g < 7; g++)
+                {
+                    var gx = (-11.5f + g * 3.83f) * s;
+                    dl.AddCircleFilled(headTop + new Vector2(gx, -2.5f * s), 1.85f * s, sevenGems[g]);
+                }
+                break;
+            }
         }
     }
 
@@ -1246,6 +1357,46 @@ public static class PetCanvasRenderer
                     dl.AddLine(root, lowTip, glowCol, 1.6f * s);
                     dl.AddCircleFilled(wingTip, 2.8f * s, Theme.ColU32(Theme.CyanAccent));
                 }
+                break;
+            }
+            case PetOutfit.ChampionMantle:
+            case PetOutfit.FateCloak:
+            {
+                var capeCol = outfit == PetOutfit.ChampionMantle
+                    ? Theme.Rgba(0.84f, 0.16f, 0.22f)
+                    : Theme.Rgba(0.14f, 0.36f, 0.86f);
+                var sway = MathF.Sin(t * 2.8f) * 2.5f * s;
+                var tl = new Vector2(bc.X - rx * 0.72f, bc.Y - ry * 0.15f);
+                var tr = new Vector2(bc.X + rx * 0.72f, bc.Y - ry * 0.15f);
+                var bl = new Vector2(bc.X - rx * 1.18f + sway, bc.Y + ry * 1.15f);
+                var br = new Vector2(bc.X + rx * 1.18f + sway, bc.Y + ry * 1.15f);
+                dl.AddQuadFilled(tl, tr, br, bl, capeCol);
+                dl.AddLine(bl, br, Theme.ColU32(Theme.YellowMain), 2.4f * s);
+                dl.AddQuad(tl, tr, br, bl, outline, 1.6f * s);
+                break;
+            }
+            case PetOutfit.KefkaWings:
+            {
+                // Iconic asymmetric Dancing Mad wings: left angelic white/gold, right chaotic magenta/violet!
+                var flap = MathF.Sin(t * 3.4f) * 5.5f * s;
+                // Left Angel Wing
+                var lRoot = new Vector2(bc.X - rx * 0.55f, bc.Y - ry * 0.1f);
+                var lTip = new Vector2(bc.X - rx * 1.95f, bc.Y - ry * 0.95f + flap);
+                var lMid = new Vector2(bc.X - rx * 1.65f, bc.Y + ry * 0.10f + flap * 0.6f);
+                var lLow = new Vector2(bc.X - rx * 1.15f, bc.Y + ry * 0.75f);
+                dl.AddQuadFilled(lRoot, lTip, lMid, lLow, Theme.Rgba(0.98f, 0.97f, 1.00f));
+                dl.AddLine(lRoot, lTip, Theme.ColU32(Theme.YellowMain), 2.4f * s);
+                dl.AddQuad(lRoot, lTip, lMid, lLow, outline, 1.5f * s);
+
+                // Right Demon/Chaos Wing
+                var rRoot = new Vector2(bc.X + rx * 0.55f, bc.Y - ry * 0.1f);
+                var rTip = new Vector2(bc.X + rx * 1.98f, bc.Y - ry * 0.98f + flap);
+                var rMid = new Vector2(bc.X + rx * 1.68f, bc.Y + ry * 0.12f + flap * 0.6f);
+                var rLow = new Vector2(bc.X + rx * 1.18f, bc.Y + ry * 0.78f);
+                dl.AddQuadFilled(rRoot, rTip, rMid, rLow, Theme.Rgba(0.32f, 0.06f, 0.36f));
+                dl.AddLine(rRoot, rTip, Theme.Rgba(0.98f, 0.18f, 0.62f), 2.6f * s);
+                dl.AddLine(rRoot, rMid, Theme.ColU32(Theme.YellowMain), 1.8f * s);
+                dl.AddCircleFilled(rTip, 2.8f * s, Theme.Rgba(0.98f, 0.18f, 0.62f));
                 break;
             }
         }
@@ -1440,6 +1591,44 @@ public static class PetCanvasRenderer
                     new Vector2(bc.X - 4.8f * s, midY),
                     gold);
                 dl.AddCircleFilled(new Vector2(bc.X, midY), 2.1f * s, Theme.ColU32(Theme.CyanAccent));
+                break;
+            }
+            case PetOutfit.ChampionMantle:
+            {
+                var crimson = Theme.Rgba(0.84f, 0.16f, 0.22f);
+                DrawLowerBodyGarment(dl, bc, rx + 0.6f * s, ry + 0.6f * s, 0.22f * MathF.PI, 4.5f * s, crimson, outline, 1.8f * s, gold, 2.6f * s);
+                var midY = bc.Y + ry * 0.72f;
+                dl.AddCircleFilled(new Vector2(bc.X, midY), 4.2f * s, gold);
+                dl.AddCircle(new Vector2(bc.X, midY), 4.2f * s, outline, 12, 1.2f * s);
+                break;
+            }
+            case PetOutfit.FateCloak:
+            {
+                var royalBlue = Theme.Rgba(0.14f, 0.36f, 0.86f);
+                DrawLowerBodyGarment(dl, bc, rx + 0.6f * s, ry + 0.6f * s, 0.22f * MathF.PI, 4.5f * s, royalBlue, outline, 1.8f * s, gold, 2.4f * s);
+                var midY = bc.Y + ry * 0.72f;
+                dl.AddCircleFilled(new Vector2(bc.X, midY), 3.8f * s, Theme.ColU32(Theme.CyanAccent));
+                dl.AddCircle(new Vector2(bc.X, midY), 3.8f * s, gold, 12, 1.6f * s);
+                break;
+            }
+            case PetOutfit.TycoonSuit:
+            {
+                // Luxury black & gold gilded tuxedo with white V-shirt, golden lapels & golden bowtie!
+                DrawLowerBodyGarment(dl, bc, rx + 0.5f * s, ry + 0.5f * s, 0.22f * MathF.PI, 4.5f * s, dark, outline, 2.0f * s, gold, 2.2f * s);
+                var topY = bc.Y + ry * MathF.Sin(0.22f * MathF.PI) + 1.5f * s;
+                var botY = bc.Y + ry * 0.96f;
+                dl.AddTriangleFilled(
+                    new Vector2(bc.X - 8.5f * s, topY),
+                    new Vector2(bc.X + 8.5f * s, topY),
+                    new Vector2(bc.X, botY - 2f * s),
+                    Theme.Rgba(0.99f, 0.98f, 0.94f));
+                dl.AddLine(new Vector2(bc.X - 9.5f * s, topY), new Vector2(bc.X - 1f * s, botY - 2f * s), gold, 2.4f * s);
+                dl.AddLine(new Vector2(bc.X + 9.5f * s, topY), new Vector2(bc.X + 1f * s, botY - 2f * s), gold, 2.4f * s);
+
+                var bowY = topY + 2.5f * s;
+                dl.AddTriangleFilled(new Vector2(bc.X - 6.8f * s, bowY - 3.2f * s), new Vector2(bc.X - 6.8f * s, bowY + 3.2f * s), new Vector2(bc.X, bowY), gold);
+                dl.AddTriangleFilled(new Vector2(bc.X + 6.8f * s, bowY - 3.2f * s), new Vector2(bc.X + 6.8f * s, bowY + 3.2f * s), new Vector2(bc.X, bowY), gold);
+                dl.AddCircleFilled(new Vector2(bc.X, bowY), 1.9f * s, Theme.Rgba(0.95f, 0.22f, 0.34f));
                 break;
             }
         }

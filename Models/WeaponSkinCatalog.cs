@@ -12,6 +12,7 @@ public enum WeaponSkin
     DSR = 4,
     TOP = 5,
     FRU = 6,
+    DMU = 7, // Dancing Mad (Ultimate) — Exclusive Achievement Weapon Aura
 }
 
 public sealed record WeaponSkinInfo(
@@ -107,6 +108,17 @@ public static class WeaponSkinCatalog
             new(0.58f, 0.32f, 0.98f, 1f),
             new(0.88f, 0.96f, 1.00f, 1f),
             new(0.48f, 0.24f, 0.96f, 1f)),
+
+        new(
+            WeaponSkin.DMU, "MAD",
+            "Dancing Mad Chaos Aura", "Aura Caos Dancing Mad",
+            "Exclusive DMU Achievement Aura: chaotic crimson-magenta & golden angelic glow.",
+            "Aura exclusiva de Conquista DMU: brilho caótico magenta-carmesim e ouro angelical.",
+            1, 0,
+            new(0.24f, 0.08f, 0.28f, 1f),
+            new(1.00f, 0.84f, 0.16f, 1f),
+            new(0.98f, 0.18f, 0.62f, 1f),
+            new(1.00f, 0.86f, 0.20f, 1f)),
     ];
 
     private static readonly Dictionary<WeaponSkin, WeaponSkinInfo> Map = BuildMap();

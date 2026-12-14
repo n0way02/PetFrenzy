@@ -92,10 +92,28 @@ public sealed class TutorialOverlay
             MillyMood: PetMood.Cheering),
 
         new(
+            TargetKey: "tab_pvp",
+            RequiredTabKey: "tab_pvp",
+            TitleEn: "7. Pet PvP Arena (Turn-Based Battles!)",
+            TitlePt: "7. Arena PvP (Batalhas por Turnos!)",
+            BodyEn: "Battle your companion Pokémon-style using your currently equipped FFXIV Job!\n• All 21 combat Jobs have their own stats (Tank, DPS, Healer) and 4 iconic skills (e.g. Warrior has Fell Cleave, Bloodwhetting & Primal Rend)!\n• Queue for Live Matchmaking (with live queue count & wait ETA), duel friends via Private Room Code, or fight instant Arena Challengers anytime!",
+            BodyPt: "Batalhe com seu pet no estilo Pokémon usando a Job equipada no FFXIV!\n• Todas as 21 Jobs de combate têm atributos próprios (Tank, DPS, Healer) e 4 skills icônicas (ex: Warrior tem Fell Cleave, Bloodwhetting e Primal Rend)!\n• Entre no Matchmaking Ao Vivo (com jogadores buscando e estimativa de fila), duele amigos por Código de Sala ou lute na Arena a qualquer hora!",
+            MillyMood: PetMood.Cheering),
+
+        new(
+            TargetKey: "tab_achievements",
+            RequiredTabKey: "tab_achievements",
+            TitleEn: "8. Achievements, Ultimates & Gear Rewards!",
+            TitlePt: "8. Conquistas, Ultimates e Cosméticos!",
+            BodyEn: "Track 52 achievements across Pet Care, FFXIV activities, all 7 Ultimate Raids (UCoB, UWU, TEA, DSR, TOP, FRU & Dancing Mad), Mini-Bosses, and Pet PvP!\n• Earn bonus Coins & XP, unlock free Hats, Outfits/Wings & Ultimate Weapon Auras, and equip exclusive Titles in PvP!",
+            BodyPt: "Acompanhe 52 conquistas entre Cuidado com o Pet, atividades no FFXIV, todas as 7 Raids Ultimate (UCoB, UWU, TEA, DSR, TOP, FRU e Dancing Mad), Mini-Bosses e Pet PvP!\n• Ganhe Moedas e XP, desbloqueie Chapéus, Roupas/Asas e Auras de Armas Ultimate de graça e equipe Títulos exclusivos no PvP!",
+            MillyMood: PetMood.Celebrating),
+
+        new(
             TargetKey: "settings_hud_card",
             RequiredTabKey: "tab_settings",
-            TitleEn: "7. Move, Remove Background, Lock & Resize!",
-            TitlePt: "7. Mover, Tirar Fundo, Travar e Redimensionar!",
+            TitleEn: "9. Move, Remove Background, Lock & Resize!",
+            TitlePt: "9. Mover, Tirar Fundo, Travar e Redimensionar!",
             BodyEn: "Try these switches right now inside the spotlight!\n• Drag your floating pet anywhere on your screen.\n• Turn ON 'Transparent / borderless' to remove the window box.\n• Turn ON 'Lock HUD position' once it's in the perfect spot.\n• Use 'HUD Scale' to make your pet bigger or smaller!",
             BodyPt: "Teste essas opções agora mesmo dentro do destaque!\n• Arraste o pet flutuante para qualquer lugar da tela.\n• Ative 'Fundo transparente / sem borda' para tirar a caixinha.\n• Ative 'Travar posição do HUD' quando deixar no lugar perfeito.\n• Use 'Tamanho do HUD' para aumentar ou diminuir o pet!",
             MillyMood: PetMood.Working),
@@ -103,8 +121,8 @@ public sealed class TutorialOverlay
         new(
             TargetKey: "settings_inter_card",
             RequiredTabKey: "tab_settings",
-            TitleEn: "8. Job Weapons, Bubbles & Quick Care",
-            TitlePt: "8. Armas da Job, Balões e Botões Rápidos",
+            TitleEn: "10. Job Weapons, Bubbles & Quick Care",
+            TitlePt: "10. Armas da Job, Balões e Botões Rápidos",
             BodyEn: "Here you can toggle quick care buttons under the floating pet, speech bubbles, and automatic Job weapons & crafting/gathering tools (your pet draws its weapon with you in combat!).",
             BodyPt: "Aqui você liga/desliga os botões rápidos abaixo do pet, os balões de fala e o equipamento automático de arma da sua Job / ferramentas de craft e coleta (ele saca a arma junto com você em combate!).",
             MillyMood: PetMood.Cheering),
@@ -112,8 +130,8 @@ public sealed class TutorialOverlay
         new(
             TargetKey: "settings_mp_card",
             RequiredTabKey: "tab_settings",
-            TitleEn: "9. Live Multiplayer — Area & Party Pets!",
-            TitlePt: "9. Multiplayer ao Vivo — Pets na Área e Party!",
+            TitleEn: "11. Live Multiplayer — Area & Party Pets!",
+            TitlePt: "11. Multiplayer ao Vivo — Pets na Área e Party!",
             BodyEn: "See other PetFrenzy players' companions live!\n• Nearby players in your zone show their animated pet right above their name.\n• Party & Cross-World Party friends get their own draggable HUD pets you can resize & arrange anywhere!\n• Toggle remote speech bubbles, height, distance & privacy anytime here.",
             BodyPt: "Veja os mascotes de outros jogadores do PetFrenzy ao vivo!\n• Jogadores na mesma região mostram o pet animado acima do nome.\n• Amigos em Party (inclusive Cross-World!) aparecem soltos na tela para você arrastar e redimensionar!\n• Ajuste altura, distância, privacidade e balões de fala aqui.",
             MillyMood: PetMood.Celebrating),
@@ -121,8 +139,8 @@ public sealed class TutorialOverlay
         new(
             TargetKey: "settings_cloud_card",
             RequiredTabKey: "tab_settings",
-            TitleEn: "10. Cloud Save — Never Lose Your Pet!",
-            TitlePt: "10. Cloud Save — Nunca Perca Seu Pet!",
+            TitleEn: "12. Cloud Save — Never Lose Your Pet!",
+            TitlePt: "12. Cloud Save — Nunca Perca Seu Pet!",
             BodyEn: "Your pet's progress is automatically backed up to the Cloud (tied to your character ID) every 15 minutes and when you log out!\n• If you ever format Windows or switch PCs, PetFrenzy automatically restores your pet, level, coins, and all unlocked hats/wings!\n• You can also click 'Save to Cloud Now' or 'Restore from Cloud' anytime right here.",
             BodyPt: "O progresso do seu pet é salvo automaticamente na Nuvem (vinculado ao ID do seu personagem) a cada 15 minutos e ao deslogar!\n• Se você formatar o PC ou trocar de máquina, o PetFrenzy restaura seu pet, nível, moedas e todos os chapéus/asas automaticamente!\n• Você também pode clicar em 'Salvar na Nuvem Agora' ou 'Restaurar da Nuvem' aqui quando quiser.",
             MillyMood: PetMood.Happy),

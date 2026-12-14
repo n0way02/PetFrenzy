@@ -3,14 +3,34 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 using PetFrenzy.Models;
 using PetFrenzy.Services;
 
 namespace PetFrenzy.UI;
 
-public sealed class DashboardWindow : Window
+public sealed partial class DashboardWindow : Window
 {
+    private enum NavTab
+    {
+        MyPet,
+        Wardrobe,
+        Shop,
+        Nursery,
+        PvpArena,
+        SocialBoss,
+        Achievements,
+        RewardsLog,
+        Settings,
+        About,
+        CreatorDev,
+    }
+
+    private NavTab activeTab = NavTab.MyPet;
+
     // Adopt tab form
     private int selectedAdoptSpecies;
     private string adoptNameInput = "Carby";
@@ -27,10 +47,10 @@ public sealed class DashboardWindow : Window
     {
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(680, 480),
-            MaximumSize = new Vector2(1500, 1050),
+            MinimumSize = new Vector2(780, 520),
+            MaximumSize = new Vector2(1600, 1100),
         };
-        Size = new Vector2(920, 640);
+        Size = new Vector2(1060, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -39,6 +59,18 @@ public sealed class DashboardWindow : Window
         Flags = Plugin.Tutorial.IsActive
             ? (ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBringToFrontOnFocus)
             : ImGuiWindowFlags.NoScrollbar;
+
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, SidebarTab.WindowBg);
+        ImGui.PushStyleColor(ImGuiCol.TitleBg, new Vector4(0.24f, 0.04f, 0.48f, 1.00f));
+        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, Theme.PurpleMain);
+        ImGui.PushStyleColor(ImGuiCol.TitleBgCollapsed, new Vector4(0.24f, 0.04f, 0.48f, 0.92f));
+    }
+
+    public override void PostDraw()
+    {
+        ImGui.PopStyleColor(4);
+        ImGui.PopStyleVar(1);
     }
 
     public override void Draw()
@@ -56,126 +88,84 @@ public sealed class DashboardWindow : Window
                 Plugin.Tutorial.Start();
             }
 
-            // Festive Christmas fairy lights along the top edge of the Dashboard!
+            // Honor tutorial forced-tab requests cleanly
+            CheckTutorialTabRedirect("tab_mypet", NavTab.MyPet);
+            CheckTutorialTabRedirect("tab_wardrobe", NavTab.Wardrobe);
+            CheckTutorialTabRedirect("tab_shop", NavTab.Shop);
+            CheckTutorialTabRedirect("tab_rewards", NavTab.RewardsLog);
+            CheckTutorialTabRedirect("tab_nursery", NavTab.Nursery);
+            CheckTutorialTabRedirect("tab_pvp", NavTab.PvpArena);
+            CheckTutorialTabRedirect("tab_social", NavTab.SocialBoss);
+            CheckTutorialTabRedirect("tab_achievements", NavTab.Achievements);
+            CheckTutorialTabRedirect("tab_settings", NavTab.Settings);
+            CheckTutorialTabRedirect("tab_about", NavTab.About);
+
+            var scale = ImGuiHelpers.GlobalScale;
+            var avail = ImGui.GetContentRegionAvail();
+            var topBarH = 46f * scale;
+
+            // 1. TOP BRAND BAR
+            DrawTopBar(avail.X, topBarH);
+
+            var bodyH = MathF.Max(180f, avail.Y - topBarH);
+            var sidebarW = 196f * scale;
+            var contentW = MathF.Max(320f * scale, avail.X - sidebarW);
+
+            // 2. LEFT SIDEBAR (FateFrenzy-style dot-grid + grouped vertical nav)
+            using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(10f, 12f) * scale))
+            using (ImRaii.Child("##pf_sidebar", new Vector2(sidebarW, bodyH), border: false,
+                flags: ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
+            {
+                var dl = ImGui.GetWindowDrawList();
+                var pMin = ImGui.GetWindowPos();
+                var pMax = pMin + ImGui.GetWindowSize();
+                dl.AddRectFilled(pMin, pMax, Theme.ColU32(SidebarTab.SidebarBg));
+                SidebarTab.DrawAmbientDotGrid(dl, pMin, pMax);
+                dl.AddLine(new Vector2(pMax.X - 1f, pMin.Y), new Vector2(pMax.X - 1f, pMax.Y), Theme.ColU32(SidebarTab.Hairline), 1f);
+
+                DrawSidebarNav();
+            }
+
+            ImGui.SameLine(0, 0);
+
+            // 3. RIGHT CONTENT AREA
+            // Push generous outer padding ONLY for ##pf_content, then immediately restore compact card padding inside
+            // so child cards across Shop, Nursery, PvP Arena & Achievements never inherit oversized 20x16 padding!
+            using (ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(20f, 14f) * scale))
+            using (ImRaii.Child("##pf_content", new Vector2(contentW, bodyH), border: false,
+                flags: ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
+            {
+                using var innerCardPadding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(12f, 9f) * scale);
+
+                DrawPageHeader(activeTab);
+
+                switch (activeTab)
+                {
+                    case NavTab.MyPet:        DrawMyPetTab(); break;
+                    case NavTab.Wardrobe:     DrawWardrobeTab(); break;
+                    case NavTab.Shop:         DrawShopTab(); break;
+                    case NavTab.Nursery:      DrawNurseryTab(); break;
+                    case NavTab.PvpArena:     DrawPvpArenaTab(); break;
+                    case NavTab.SocialBoss:   DrawSocialAndBossTab(); break;
+                    case NavTab.Achievements: DrawAchievementsTab(); break;
+                    case NavTab.RewardsLog:   DrawRewardsAndStatsTab(); break;
+                    case NavTab.Settings:     DrawSettingsTab(); break;
+                    case NavTab.About:        DrawAboutTab(); break;
+                    case NavTab.CreatorDev:
+                        if (Plugin.Sim.IsCreatorCharacter()) DrawCreatorDevTab();
+                        else { activeTab = NavTab.MyPet; DrawMyPetTab(); }
+                        break;
+                }
+            }
+
+            // Gentle drifting Christmas snowflakes + fairy lights across the Dashboard!
             if (ChristmasDecor.IsChristmasEventActive)
             {
                 var dl = ImGui.GetWindowDrawList();
                 var wPos = ImGui.GetWindowPos();
                 var wSz = ImGui.GetWindowSize();
-                ChristmasDecor.DrawFairyLightsGarland(dl, new Vector2(wPos.X + 8f, wPos.Y + 22f), wSz.X - 16f, Plugin.Sim.AnimTimeSec);
-                ImGui.Dummy(new Vector2(0, 6f));
-            }
-
-            DrawHeaderBar();
-            ImGui.Spacing();
-
-            if (ImGui.BeginTabBar("##PetFrenzyTabs"))
-            {
-                if (ImGui.BeginTabItem(L.T("My Pet", "Meu Pet"), Plugin.Tutorial.ConsumeTabFlag("tab_mypet")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_mypet");
-                    DrawMyPetTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_mypet");
-                }
-
-                if (ImGui.BeginTabItem(L.T("Wardrobe", "Guarda-Roupa"), Plugin.Tutorial.ConsumeTabFlag("tab_wardrobe")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_wardrobe");
-                    DrawWardrobeTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_wardrobe");
-                }
-
-                if (ImGui.BeginTabItem(L.T("Shop", "Loja"), Plugin.Tutorial.ConsumeTabFlag("tab_shop")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_shop");
-                    DrawShopTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_shop");
-                }
-
-                if (ImGui.BeginTabItem(L.T("Rewards & Log", "Recompensas"), Plugin.Tutorial.ConsumeTabFlag("tab_rewards")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_rewards");
-                    DrawRewardsAndStatsTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_rewards");
-                }
-
-                if (ImGui.BeginTabItem(L.T("Egg Nursery", "Chocadeira"), Plugin.Tutorial.ConsumeTabFlag("tab_nursery")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_nursery");
-                    DrawNurseryTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_nursery");
-                }
-
-                var hasBoss = Plugin.Multiplayer.ActiveBoss is { IsEnded: false };
-                var socialLabel = hasBoss
-                    ? L.T("Social & Boss ●###TabSocial", "Social & Boss ●###TabSocial")
-                    : L.T("Social & Boss###TabSocial", "Social & Boss###TabSocial");
-                if (ImGui.BeginTabItem(socialLabel, Plugin.Tutorial.ConsumeTabFlag("tab_social")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_social");
-                    DrawSocialAndBossTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_social");
-                }
-
-                if (ImGui.BeginTabItem(L.T("HUD & Settings", "HUD & Config"), Plugin.Tutorial.ConsumeTabFlag("tab_settings")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_settings");
-                    DrawSettingsTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_settings");
-                }
-
-                if (ImGui.BeginTabItem(L.T("About", "Sobre"), Plugin.Tutorial.ConsumeTabFlag("tab_about")))
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_about");
-                    DrawAboutTab();
-                    ImGui.EndTabItem();
-                }
-                else
-                {
-                    Plugin.Tutorial.RegisterTarget("tab_about");
-                }
-
-                if (Plugin.Sim.IsCreatorCharacter() && ImGui.BeginTabItem("★ Dev"))
-                {
-                    DrawCreatorDevTab();
-                    ImGui.EndTabItem();
-                }
-
-                ImGui.EndTabBar();
-            }
-
-            // Gentle drifting Christmas snowflakes across the Dashboard!
-            if (ChristmasDecor.IsChristmasEventActive)
-            {
-                ChristmasDecor.DrawSnowfall(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), ImGui.GetWindowSize(), Plugin.Sim.AnimTimeSec, count: 40);
+                ChristmasDecor.DrawFairyLightsGarland(dl, new Vector2(wPos.X + 8f, wPos.Y + 24f), wSz.X - 16f, Plugin.Sim.AnimTimeSec);
+                ChristmasDecor.DrawSnowfall(dl, wPos, wSz, Plugin.Sim.AnimTimeSec, count: 40);
             }
         }
         finally
@@ -185,33 +175,117 @@ public sealed class DashboardWindow : Window
         }
     }
 
-    private void DrawHeaderBar()
+    private void CheckTutorialTabRedirect(string tutorialKey, NavTab tab)
     {
+        if ((Plugin.Tutorial.ConsumeTabFlag(tutorialKey) & ImGuiTabItemFlags.SetSelected) != 0)
+            activeTab = tab;
+    }
+
+    private static void DrawPageHeader(NavTab tab)
+    {
+        var (title, subtitle) = tab switch
+        {
+            NavTab.MyPet => (L.T("My Pet", "Meu Pet"), L.T("Care for your companion, feed snacks, and track mood & daily XP.", "Cuide do seu pet, alimente e acompanhe humor e XP diário.")),
+            NavTab.Wardrobe => (L.T("Wardrobe", "Guarda-Roupa"), L.T("Equip hats, outfits, weapon skins, and custom dye palettes.", "Equipe chapéus, roupas, skins de arma e cores personalizadas.")),
+            NavTab.Shop => (L.T("Shop", "Loja"), L.T("Spend Pet Coins on snacks, potions, and exclusive cosmetics.", "Gaste Moedas Pet em lanches, poções e cosméticos exclusivos.")),
+            NavTab.Nursery => (L.T("Egg Nursery", "Chocadeira"), L.T("Adopt a new species egg while optionally keeping your level.", "Adote um novo ovo de espécie mantendo ou reiniciando seu nível.")),
+            NavTab.PvpArena => (L.T("PvP Arena", "Arena PvP"), L.T("Turn-based pet battles powered by your currently equipped FFXIV Job.", "Batalhas por turnos usando o kit e atributos da sua Job equipada no FFXIV.")),
+            NavTab.SocialBoss => (L.T("Social & Mini-Boss", "Social & Mini-Boss"), L.T("See nearby players' pets and team up against party Mini-Bosses.", "Veja pets de outros jogadores e enfrente Mini-Bosses em grupo.")),
+            NavTab.Achievements => (L.T("Achievements", "Conquistas"), L.T("Complete milestones across Eorzea, Mini-Bosses, and PvP to earn coins & titles.", "Complete metas em Eorzea, Mini-Bosses e PvP para ganhar moedas e títulos.")),
+            NavTab.RewardsLog => (L.T("Rewards & Activity Log", "Recompensas & Histórico"), L.T("Lifetime statistics and recent companion events.", "Estatísticas acumuladas e histórico recente do seu pet.")),
+            NavTab.Settings => (L.T("HUD & Settings", "HUD & Configurações"), L.T("Customize floating HUD, Cloud Save, and multiplayer overlays.", "Personalize o HUD flutuante, Cloud Save e overlays multiplayer.")),
+            NavTab.About => (L.T("About PetFrenzy", "Sobre o PetFrenzy"), L.T("Version details, changelog, tutorial, and community links.", "Versão, changelog, tutorial e links da comunidade.")),
+            _ => ("Dev Tools", "Creator utilities and diagnostics."),
+        };
+
+        ImGui.SetWindowFontScale(1.18f);
+        ImGui.TextColored(Theme.TextWhite, title);
+        ImGui.SetWindowFontScale(1.0f);
+        ImGui.TextColored(Theme.TextMuted, subtitle);
+
+        var dl = ImGui.GetWindowDrawList();
+        var lineY = ImGui.GetCursorScreenPos().Y + 4f;
+        var minX = ImGui.GetCursorScreenPos().X;
+        var maxX = minX + ImGui.GetContentRegionAvail().X;
+        dl.AddLine(new Vector2(minX, lineY), new Vector2(maxX, lineY), Theme.ColU32(SidebarTab.Hairline), 1f);
+        ImGui.Dummy(new Vector2(0f, 10f));
+    }
+
+    private void DrawSidebarNav()
+    {
+        void NavItem(NavTab tab, string label, FontAwesomeIcon icon, string? tutorialKey = null, bool alertDot = false)
+        {
+            if (SidebarTab.Draw(label, icon, activeTab == tab, alertDot))
+                activeTab = tab;
+            if (!string.IsNullOrEmpty(tutorialKey))
+                Plugin.Tutorial.RegisterTarget(tutorialKey);
+        }
+
+        SidebarTab.DrawSectionHeader(L.T("COMPANION", "COMPANHEIRO"));
+        NavItem(NavTab.MyPet,    L.T("My Pet", "Meu Pet"),            FontAwesomeIcon.Paw,         "tab_mypet");
+        NavItem(NavTab.Wardrobe, L.T("Wardrobe", "Guarda-Roupa"),     FontAwesomeIcon.Tshirt,      "tab_wardrobe");
+        NavItem(NavTab.Shop,     L.T("Shop", "Loja"),                 FontAwesomeIcon.ShoppingBag, "tab_shop");
+        NavItem(NavTab.Nursery,  L.T("Egg Nursery", "Chocadeira"),    FontAwesomeIcon.Egg,         "tab_nursery");
+
+        SidebarTab.DrawSectionHeader(L.T("BATTLE & SOCIAL", "BATALHA & SOCIAL"));
+        var pvpAlert = Plugin.Pvp.IsInQueue || Plugin.Pvp.ActiveBattle != null;
+        var bossAlert = Plugin.Multiplayer.ActiveBoss is { IsEnded: false };
+        NavItem(NavTab.PvpArena,     L.T("PvP Arena", "Arena PvP"),       FontAwesomeIcon.ShieldAlt, "tab_pvp", pvpAlert);
+        NavItem(NavTab.SocialBoss,   L.T("Social & Boss", "Social & Boss"), FontAwesomeIcon.Users,   "tab_social", bossAlert);
+        NavItem(NavTab.Achievements, L.T("Achievements", "Conquistas"),   FontAwesomeIcon.Trophy,    "tab_achievements");
+        NavItem(NavTab.RewardsLog,   L.T("Rewards & Log", "Recompensas"), FontAwesomeIcon.Scroll,    "tab_rewards");
+
+        SidebarTab.DrawSectionHeader(L.T("SYSTEM", "SISTEMA"));
+        NavItem(NavTab.Settings, L.T("HUD & Settings", "HUD & Config"), FontAwesomeIcon.Cog,        "tab_settings");
+        NavItem(NavTab.About,    L.T("About", "Sobre"),                 FontAwesomeIcon.InfoCircle, "tab_about");
+
+        if (Plugin.Sim.IsCreatorCharacter())
+        {
+            NavItem(NavTab.CreatorDev, "Dev Tools", FontAwesomeIcon.Star);
+        }
+    }
+
+    private void DrawTopBar(float totalWidth, float height)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var origin = ImGui.GetCursorScreenPos();
+        var end = origin + new Vector2(totalWidth, height);
+        var dl = ImGui.GetWindowDrawList();
+
+        dl.AddRectFilled(origin, end, Theme.ColU32(SidebarTab.TopBarBg));
+        dl.AddLine(new Vector2(origin.X, end.Y - 1f), new Vector2(end.X, end.Y - 1f), Theme.ColU32(SidebarTab.Hairline), 1f);
+
         var pet = Plugin.Config.Pet;
         var sim = Plugin.Sim;
+        var padX = 16f * scale;
+        var midY = origin.Y + height * 0.5f;
+        var textH = ImGui.GetTextLineHeight();
 
-        ImGui.TextColored(Theme.YellowMain, "PETFRENZY");
-        ImGui.SameLine();
+        ImGui.SetCursorScreenPos(new Vector2(origin.X + padX, midY - textH * 0.5f));
+        ImGui.TextColored(Theme.TextWhite, "PET");
+        ImGui.SameLine(0, 0);
+        ImGui.TextColored(Theme.YellowMain, "FRENZY");
+        ImGui.SameLine(0, 8f * scale);
         ImGui.TextColored(Theme.TextMuted, $"v{Plugin.CurrentVersion}  •  {pet.Name} (Lv.{pet.Level}/{PetStateData.MaxLevel})  •");
-        ImGui.SameLine();
+        ImGui.SameLine(0, 6f * scale);
         ImGui.TextColored(Theme.YellowMain, $"{pet.Coins:N0} {L.T("Coins", "Moedas")}");
 
         var nextSec = (int)sim.SecondsUntilNextOnlineCoins;
-        ImGui.SameLine();
+        ImGui.SameLine(0, 6f * scale);
         ImGui.TextColored(Theme.TextMuted, pet.IsHibernating
             ? L.T("(Hibernating — Paused)", "(Hibernando — Pausado)")
             : $"({L.T($"+{PetSimulationService.OnlineRewardCoins} in", $"+{PetSimulationService.OnlineRewardCoins} em")} {nextSec / 60:00}:{nextSec % 60:00})");
 
-        var supportW = 98f;
-        var langW = 68f;
-        var rightOffset = ImGui.GetContentRegionAvail().X - (supportW + langW + 12f);
-        if (rightOffset > 0) ImGui.SameLine(ImGui.GetCursorPosX() + rightOffset);
-        else ImGui.SameLine();
+        var supportW = 104f * scale;
+        var langW = 68f * scale;
+        var btnH = ImGui.GetFrameHeight();
+        var rightStartX = end.X - padX - (supportW + langW + 8f * scale);
 
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.95f, 0.32f, 0.38f, 0.90f));
+        ImGui.SetCursorScreenPos(new Vector2(rightStartX, midY - btnH * 0.5f));
+        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.95f, 0.32f, 0.38f, 0.92f));
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1.00f, 0.44f, 0.49f, 1.00f));
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.80f, 0.22f, 0.28f, 1.00f));
-        if (ImGui.Button(L.T("♥ Support Me", "♥ Apoiar"), new Vector2(supportW, 0)))
+        if (ImGui.Button(L.T("♥ Support Me", "♥ Apoiar"), new Vector2(supportW, btnH)))
         {
             try { Process.Start(new ProcessStartInfo("https://ko-fi.com/n0way02") { UseShellExecute = true }); } catch { }
         }
@@ -223,14 +297,15 @@ public sealed class DashboardWindow : Window
                 ImGui.SetClipboardText("https://ko-fi.com/n0way02");
         }
 
-        ImGui.SameLine();
-        if (ImGui.Button(L.IsPt ? "PT / EN" : "EN / PT", new Vector2(langW, 0)))
+        ImGui.SameLine(0, 8f * scale);
+        if (ImGui.Button(L.IsPt ? "PT / EN" : "EN / PT", new Vector2(langW, btnH)))
         {
             Plugin.Config.Language = L.IsPt ? "en" : "pt";
             Plugin.Config.Save();
         }
 
-        ImGui.Separator();
+        // Advance cursor cleanly below TopBar
+        ImGui.SetCursorScreenPos(new Vector2(origin.X, end.Y));
     }
 
     private void DrawMyPetTab()
@@ -659,12 +734,11 @@ public sealed class DashboardWindow : Window
 
         foreach (var food in FoodCatalog.Menu)
         {
-            ImGui.BeginChild($"##ShopFood_{food.Id}", new Vector2(0, 58f), true, ImGuiWindowFlags.NoScrollbar);
+            ImGui.BeginChild($"##ShopFood_{food.Id}", new Vector2(0, 68f), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+            ImGui.AlignTextToFramePadding();
             ImGui.TextColored(Theme.YellowMain, L.IsPt ? food.NamePt : food.NameEn);
             var btnW = 130f;
-            var rx = ImGui.GetContentRegionAvail().X - btnW;
-            if (rx > 0) ImGui.SameLine(ImGui.GetCursorPosX() + rx);
-            else ImGui.SameLine();
+            ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - btnW);
 
             ImGui.BeginDisabled(pet.Coins < food.CostCoins || !pet.IsHatched);
             if (ImGui.Button($"{food.CostCoins} {L.T("Coins", "Moedas")}##bf_{food.Id}", new Vector2(btnW, 24f)))
@@ -674,6 +748,7 @@ public sealed class DashboardWindow : Window
             ImGui.TextColored(Theme.TextMuted,
                 $"+{food.HungerRestore:F0}% {L.T("Hunger", "Fome")}  •  +{food.HappinessRestore:F0}% {L.T("Happy", "Feliz")}  •  +{food.EnergyRestore:F0}% {L.T("Energy", "Energia")}  •  +{food.XpReward} XP");
             ImGui.EndChild();
+            ImGui.Dummy(new Vector2(0, 4f));
         }
     }
 
@@ -687,12 +762,11 @@ public sealed class DashboardWindow : Window
 
         foreach (var pot in EnergyPotionCatalog.Menu)
         {
-            ImGui.BeginChild($"##ShopPot_{pot.Id}", new Vector2(0, 58f), true, ImGuiWindowFlags.NoScrollbar);
+            ImGui.BeginChild($"##ShopPot_{pot.Id}", new Vector2(0, 68f), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+            ImGui.AlignTextToFramePadding();
             ImGui.TextColored(Theme.CyanAccent, L.IsPt ? pot.NamePt : pot.NameEn);
             var btnW = 130f;
-            var rx = ImGui.GetContentRegionAvail().X - btnW;
-            if (rx > 0) ImGui.SameLine(ImGui.GetCursorPosX() + rx);
-            else ImGui.SameLine();
+            ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - btnW);
 
             ImGui.BeginDisabled(pet.Coins < pot.CostCoins || !pet.IsHatched || pet.IsHibernating);
             if (ImGui.Button($"{pot.CostCoins} {L.T("Coins", "Moedas")}##bp_{pot.Id}", new Vector2(btnW, 24f)))
@@ -730,7 +804,15 @@ public sealed class DashboardWindow : Window
 
             if (owned)
             {
-                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Comprado ✓"));
+                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Obtido ✓"));
+            }
+            else if (h.IsAchievementReward)
+            {
+                ImGui.TextColored(Theme.YellowMain, L.T("★ Achievement", "★ Conquista"));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(L.T(
+                        "Exclusive Achievement reward! Check the 'Achievements' tab to see how to unlock it.",
+                        "Recompensa exclusiva de Conquista! Veja na aba 'Conquistas' como desbloquear."));
             }
             else if (h.IsEventReward)
             {
@@ -781,7 +863,15 @@ public sealed class DashboardWindow : Window
 
             if (owned)
             {
-                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Comprado ✓"));
+                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Obtido ✓"));
+            }
+            else if (o.IsAchievementReward)
+            {
+                ImGui.TextColored(Theme.YellowMain, L.T("★ Achievement", "★ Conquista"));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(L.T(
+                        "Exclusive Achievement reward! Check the 'Achievements' tab to see how to unlock it.",
+                        "Recompensa exclusiva de Conquista! Veja na aba 'Conquistas' como desbloquear."));
             }
             else
             {
@@ -828,7 +918,15 @@ public sealed class DashboardWindow : Window
 
             if (owned)
             {
-                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Comprado ✓"));
+                ImGui.TextColored(Theme.GreenAccent, L.T("Owned ✓", "Obtido ✓"));
+            }
+            else if (a.CostCoins == 0)
+            {
+                ImGui.TextColored(Theme.YellowMain, L.T("★ Achievement", "★ Conquista"));
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(L.T(
+                        "Exclusive Ultimate Achievement reward! Clear Dancing Mad (Ultimate) to unlock.",
+                        "Recompensa exclusiva de Conquista Ultimate! Complete Dancing Mad (Ultimate) para desbloquear."));
             }
             else
             {

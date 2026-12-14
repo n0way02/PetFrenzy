@@ -227,6 +227,14 @@ public sealed unsafe class PetSimulationService : IDisposable
         {
             pet.HighEndClears++;
         }
+        if (rule.Category == DutyCategory.UltimateRaid)
+        {
+            pet.EnsureCollections();
+            pet.TotalUltimateClears++;
+            var ultCode = ResolveUltimateCode(duty.TerritoryId, duty.DutyName);
+            if (!string.IsNullOrEmpty(ultCode))
+                pet.UltimatesCleared.Add(ultCode);
+        }
 
         var energyCost = rule.Category switch
         {
@@ -1634,6 +1642,7 @@ public sealed unsafe class PetSimulationService : IDisposable
         if (pet.IsHibernating) return;
 
         pet.EnsureCollections();
+        pet.MiniBossesDefeated++;
         pet.Coins += coins;
         pet.TotalCoinsEarned += coins;
         pet.Happiness = MathF.Min(100f, pet.Happiness + 15f);
@@ -1666,13 +1675,89 @@ public sealed unsafe class PetSimulationService : IDisposable
             }
             MarkDirty();
             Plugin.Config.Save();
+            Plugin.Achievements?.EvaluateNow();
             return;
         }
 
         TriggerReaction(PetMood.Celebrating, 5.5f,
             L.T($"VICTORY! +{coins} Coins +{xp} XP!", $"VITÓRIA! +{coins} Moedas +{xp} XP!"));
         LogEvent(L.T($"Party defeated Mini-Boss {bossName}! (+{coins} Coins, +{xp} XP)",
-            $"Party derrotou o Mini-Boss {bossName}! (+{coins} Moedas, +{xp} XP)"));
+            $"Party derrotou o Mini-Boss {bossName}! (+{coins} Moedas +{xp} XP)"));
         MarkDirty();
+        Plugin.Config.Save();
+        Plugin.Achievements?.EvaluateNow();
+    }
+
+    private static string ResolveUltimateCode(uint territoryId, string dutyName)
+    {
+        var byId = territoryId switch
+        {
+            733 => "UCOB",
+            778 => "UWU",
+            968 => "TEA",
+            1122 => "DSR",
+            1228 => "TOP",
+            1261 => "FRU",
+            _ => string.Empty,
+        };
+        if (!string.IsNullOrEmpty(byId)) return byId;
+
+        if (string.IsNullOrWhiteSpace(dutyName)) return string.Empty;
+        if (dutyName.Contains("Unending Coil", StringComparison.OrdinalIgnoreCase)) return "UCOB";
+        if (dutyName.Contains("Weapon's Refrain", StringComparison.OrdinalIgnoreCase)) return "UWU";
+        if (dutyName.Contains("Epic of Alexander", StringComparison.OrdinalIgnoreCase)) return "TEA";
+        if (dutyName.Contains("Dragonsong", StringComparison.OrdinalIgnoreCase)) return "DSR";
+        if (dutyName.Contains("Omega Protocol", StringComparison.OrdinalIgnoreCase)) return "TOP";
+        if (dutyName.Contains("Futures Rewritten", StringComparison.OrdinalIgnoreCase)) return "FRU";
+        if (dutyName.Contains("Dancing Mad", StringComparison.OrdinalIgnoreCase)) return "DMU";
+        return string.Empty;
+    }
+
+    public void GrantAchievementReward(string nameEn, string namePt, int coins, int xp)
+    {
+        var pet = Plugin.Config.Pet;
+        if (coins > 0)
+        {
+            pet.Coins += coins;
+            pet.TotalCoinsEarned += coins;
+        }
+        if (xp > 0 && !pet.IsHibernating)
+            AddXp(xp);
+
+        TriggerReaction(PetMood.Celebrating, 4.5f,
+            L.T($"★ {nameEn}!", $"★ {namePt}!"));
+        LogEvent(L.T($"Achievement Unlocked: {nameEn} (+{coins} Coins, +{xp} XP)",
+            $"Conquista Desbloqueada: {namePt} (+{coins} Moedas, +{xp} XP)"));
+        MarkDirty();
+    }
+
+    public void GrantPvpReward(bool won, string opponentName, int coins, int xp)
+    {
+        var pet = Plugin.Config.Pet;
+        if (coins > 0)
+        {
+            pet.Coins += coins;
+            pet.TotalCoinsEarned += coins;
+        }
+        if (xp > 0 && !pet.IsHibernating)
+            AddXp(xp);
+
+        if (won)
+        {
+            pet.Happiness = MathF.Min(100f, pet.Happiness + 10f);
+            TriggerReaction(PetMood.Celebrating, 4.5f,
+                L.T($"PvP VICTORY vs {opponentName}! +{coins}c", $"VITÓRIA PvP vs {opponentName}! +{coins}m"));
+            LogEvent(L.T($"Won Pet PvP battle vs {opponentName}! (+{coins} Coins, +{xp} XP)",
+                $"Venceu batalha Pet PvP contra {opponentName}! (+{coins} Moedas, +{xp} XP)"));
+        }
+        else
+        {
+            TriggerReaction(PetMood.Cheering, 3.0f,
+                L.T($"Good fight vs {opponentName}! +{coins}c", $"Boa luta vs {opponentName}! +{coins}m"));
+            LogEvent(L.T($"Fought Pet PvP battle vs {opponentName} (+{coins} Coins, +{xp} XP)",
+                $"Lutou Pet PvP contra {opponentName} (+{coins} Moedas, +{xp} XP)"));
+        }
+        MarkDirty();
+        Plugin.Config.Save();
     }
 }

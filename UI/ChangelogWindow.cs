@@ -21,12 +21,52 @@ public sealed class ChangelogWindow : Window
     private static readonly ReleaseEntry[] Releases =
     [
         new(
+            Version: "1.3.0.0",
+            TitleEn: "Pet PvP Arena, Achievements & Sidebar Redesign!",
+            TitlePt: "Arena PvP, Conquistas & Novo Visual com Sidebar!",
+            DateEn: "Dec 14, 2026",
+            DatePt: "14 Dez, 2026",
+            IsNew: true,
+            Categories:
+            [
+                new("⚔", "Pet PvP Arena (Turn-Based)", "Arena PvP por Turnos", new Vector4(0.62f, 0.14f, 0.34f, 0.50f),
+                    [
+                        "NEW TURN-BASED PET PVP: Battle Pokémon-style with a dedicated animated battle window, custom skill VFX (slashes, beams, explosions, shields & heals), HP/Shield/Ultimate bars, buffs/debuffs, floating damage numbers, and staggered turn pacing!",
+                        "ALL 21 COMBAT JOBS: Your pet's Role (Tank, Physical DPS, Magical DPS, Healer), stats, and 4 signature FFXIV skills (e.g. Fell Cleave, Primal Rend, Xenoglossy, Hallowed Ground) adapt dynamically to the Job you have equipped!",
+                        "3 WAYS TO FIGHT: Live Matchmaking Queue (with live searching count & estimated wait time), Private Friend Duels via Room Code, and Instant Arena battles against real player snapshots & Eorzean challengers!",
+                    ],
+                    [
+                        "NOVO PET PVP POR TURNOS: Batalhe no estilo Pokémon com janela dedicada animada, efeitos visuais (VFX) das skills (cortes, feixes, explosões, escudos e curas), barras de HP/Escudo/Ultimate, buffs/debuffs, números flutuantes e ritmo natural de turnos!",
+                        "TODAS AS 21 JOBS DE COMBATE: A Role do seu pet (Tank, DPS Físico, DPS Mágico, Healer), atributos e 4 skills icônicas do FFXIV (ex: Fell Cleave, Primal Rend, Xenoglossy, Hallowed Ground) mudam conforme a Job equipada!",
+                        "3 MODOS DE LUTA: Matchmaking Ao Vivo (com jogadores buscando e estimativa de fila), Duelo Privado com amigos por Código de Sala e Arena instantânea contra pets reais e desafiantes de Eorzea!",
+                    ]),
+                new("★", "Achievements, Ultimates & Gear Rewards", "Conquistas, Ultimates & Recompensas", new Vector4(0.58f, 0.44f, 0.06f, 0.50f),
+                    [
+                        "52 ACHIEVEMENTS (INCLUDING ALL 7 ULTIMATE RAIDS!): Track milestones across Pet Care, In-Game FFXIV, all 7 Ultimates (UCoB, UWU, TEA, DSR, TOP, FRU & Dancing Mad), Party Mini-Bosses, and Pet PvP!",
+                        "COSMETIC GEAR & TITLES: Unlock free Hats, Outfits/Wings, Ultimate Weapon Auras, and exclusive equippable Titles on major milestones — with animated unlock toast banners!",
+                    ],
+                    [
+                        "52 CONQUISTAS (INCLUINDO AS 7 ULTIMATES!): Acompanhe metas de Cuidado com o Pet, No Jogo FFXIV, todas as 7 Ultimates (UCoB, UWU, TEA, DSR, TOP, FRU e Dancing Mad), Mini-Bosses em grupo e Pet PvP!",
+                        "ROUPAS, CHAPÉUS, AURAS & TÍTULOS: Desbloqueie de graça Chapéus, Roupas/Asas, Auras de Armas Ultimate e Títulos exclusivos nos marcos especiais — com toast animado ao desbloquear!",
+                    ]),
+                new("◆", "Sidebar UI Redesign", "Novo Design com Sidebar", new Vector4(0.39f, 0.16f, 0.78f, 0.44f),
+                    [
+                        "Brand-new FateFrenzy-inspired layout with a grouped left navigation sidebar, themed royal-purple title bar, cleaner top bar, page headers, and refined card alignment across every screen!",
+                        "Updated Milly's interactive tutorial with new spotlight steps for PvP Arena & Achievements.",
+                    ],
+                    [
+                        "Novo layout inspirado no FateFrenzy com menu lateral agrupado, barra de título roxa na cor do plugin, top bar limpa, cabeçalhos por página e alinhamento refinado em todas as telas!",
+                        "Tutorial interativo da Milly atualizado com novos passos para Arena PvP e Conquistas.",
+                    ]),
+            ]),
+
+        new(
             Version: "1.2.1.0",
             TitleEn: "Cloud Save & Faster Update Alerts",
             TitlePt: "Cloud Save & Alertas Rápidos de Update",
             DateEn: "Nov 30, 2026",
             DatePt: "30 Nov, 2026",
-            IsNew: true,
+            IsNew: false,
             Categories:
             [
                 new("★", "Cloud Save", "Backup na Nuvem", new Vector4(0.14f, 0.48f, 0.52f, 0.48f),
