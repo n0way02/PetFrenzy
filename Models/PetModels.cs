@@ -193,6 +193,7 @@ public sealed class PetStateData
     public HashSet<string> UltimatesCleared { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int TotalUltimateClears { get; set; }
     public bool UltimateIdFixV1301Done { get; set; }
+    public bool UltimateIdFixV1302Done { get; set; }
 
     public PetStage Stage
     {

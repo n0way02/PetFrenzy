@@ -167,6 +167,7 @@ public sealed class PetAchievementService : IDisposable
     private static uint cachedDsrAchId;
     private static uint cachedTopAchId;
     private static bool cachedUltAchIdsResolved;
+    private static bool requestedAchievementList;
 
     private static void EnsureUltimateAchievementIdsResolved()
     {
@@ -178,44 +179,70 @@ public sealed class PetAchievementService : IDisposable
             if (sheet == null) return;
             foreach (var row in sheet)
             {
+                var name = row.Name.ExtractText();
                 var desc = row.Description.ExtractText();
-                if (string.IsNullOrEmpty(desc)) continue;
-                if (cachedTeaAchId == 0 && desc.Contains("The Epic of Alexander (Ultimate)", StringComparison.OrdinalIgnoreCase))
+
+                if (cachedTeaAchId == 0 && (
+                    string.Equals(name, "When I Ruled the World", StringComparison.OrdinalIgnoreCase)
+                    || desc.Contains("Epic of Alexander", StringComparison.OrdinalIgnoreCase)))
+                {
                     cachedTeaAchId = row.RowId;
-                else if (cachedDsrAchId == 0 && desc.Contains("Dragonsong's Reprise (Ultimate)", StringComparison.OrdinalIgnoreCase))
+                }
+                else if (cachedDsrAchId == 0 && (
+                    string.Equals(name, "As Suits a Hero", StringComparison.OrdinalIgnoreCase)
+                    || desc.Contains("Dragonsong's Reprise", StringComparison.OrdinalIgnoreCase)))
+                {
                     cachedDsrAchId = row.RowId;
-                else if (cachedTopAchId == 0 && desc.Contains("The Omega Protocol (Ultimate)", StringComparison.OrdinalIgnoreCase))
+                }
+                else if (cachedTopAchId == 0 && (
+                    string.Equals(name, "Heart to Heartless", StringComparison.OrdinalIgnoreCase)
+                    || desc.Contains("Omega Protocol", StringComparison.OrdinalIgnoreCase)))
+                {
                     cachedTopAchId = row.RowId;
+                }
             }
+            Plugin.Log.Info($"[PetFrenzy] Resolved Ultimate FFXIV Achievement IDs: TEA={cachedTeaAchId}, DSR={cachedDsrAchId}, TOP={cachedTopAchId}");
         }
         catch { }
     }
 
     /// <summary>
     /// One-time fix for v1.3.0.0 where DSR (968) was mapped to "TEA" and TOP (1122) was mapped to "DSR".
-    /// Uses FFXIV's own loaded Achievement state to fix affected players automatically.
+    /// Requests FFXIV's Achievement list automatically if not yet loaded, then repairs affected saves.
     /// </summary>
     private static unsafe void TryMigrateSwappedUltimateIdsV1301(PetStateData pet)
     {
-        if (pet.UltimateIdFixV1301Done) return;
+        if (pet.UltimateIdFixV1302Done) return;
 
         // Nothing to migrate if the player has neither TEA nor DSR recorded yet
         var hasTea = pet.UltimatesCleared.Contains("TEA") || pet.UnlockedAchievements.Contains("ult_tea");
         var hasDsr = pet.UltimatesCleared.Contains("DSR") || pet.UnlockedAchievements.Contains("ult_dsr");
         if (!hasTea && !hasDsr)
         {
-            pet.UltimateIdFixV1301Done = true;
+            pet.UltimateIdFixV1302Done = true;
             return;
         }
 
         var achMgr = FFXIVClientStructs.FFXIV.Client.Game.UI.Achievement.Instance();
-        if (achMgr == null || !achMgr->IsLoaded())
-            return; // Wait until FFXIV loads the character's achievement state
+        if (achMgr == null) return;
+
+        if (!achMgr->IsLoaded())
+        {
+            if (!requestedAchievementList && achMgr->State == FFXIVClientStructs.FFXIV.Client.Game.UI.Achievement.AchievementState.Invalid)
+            {
+                requestedAchievementList = true;
+                achMgr->RequestAchievementProgress(0);
+            }
+            return; // Wait until FFXIV finishes loading the character's achievement state
+        }
 
         EnsureUltimateAchievementIdsResolved();
-        var gameHasTea = cachedTeaAchId != 0 && achMgr->IsComplete((int)cachedTeaAchId);
-        var gameHasDsr = cachedDsrAchId != 0 && achMgr->IsComplete((int)cachedDsrAchId);
-        var gameHasTop = cachedTopAchId != 0 && achMgr->IsComplete((int)cachedTopAchId);
+        if (cachedTeaAchId == 0 || cachedDsrAchId == 0 || cachedTopAchId == 0)
+            return;
+
+        var gameHasTea = achMgr->IsComplete((int)cachedTeaAchId);
+        var gameHasDsr = achMgr->IsComplete((int)cachedDsrAchId);
+        var gameHasTop = achMgr->IsComplete((int)cachedTopAchId);
 
         var changed = false;
 
@@ -257,12 +284,12 @@ public sealed class PetAchievementService : IDisposable
             changed = true;
         }
 
-        pet.UltimateIdFixV1301Done = true;
+        pet.UltimateIdFixV1302Done = true;
         if (changed)
         {
             Plugin.ChatGui.Print(L.T(
-                "[PetFrenzy] ★ Fixed Ultimate Raid achievement mapping (v1.3.0.1) based on your character's clears!",
-                "[PetFrenzy] ★ Conquista de Raid Ultimate corrigida automaticamente (v1.3.0.1) com base nos seus clears!"));
+                "[PetFrenzy] ★ Fixed Ultimate Raid achievement mapping (v1.3.0.2) based on your character's clears!",
+                "[PetFrenzy] ★ Conquista de Raid Ultimate corrigida automaticamente (v1.3.0.2) com base nos seus clears!"));
             Plugin.Config.Save();
         }
     }
