@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using Lumina.Excel.Sheets;
 using PetFrenzy.Models;
 using PetFrenzy.UI;
 
@@ -65,6 +67,8 @@ public sealed class PetAchievementService : IDisposable
         if (!Plugin.ClientState.IsLoggedIn) return;
         var pet = Plugin.Config.Pet;
         pet.EnsureCollections();
+
+        TryMigrateSwappedUltimateIdsV1301(pet);
 
         var unlockedAny = false;
         foreach (var ach in AchievementCatalog.All)
@@ -155,6 +159,110 @@ public sealed class PetAchievementService : IDisposable
 
         if (unlockedAny)
         {
+            Plugin.Config.Save();
+        }
+    }
+
+    private static uint cachedTeaAchId;
+    private static uint cachedDsrAchId;
+    private static uint cachedTopAchId;
+    private static bool cachedUltAchIdsResolved;
+
+    private static void EnsureUltimateAchievementIdsResolved()
+    {
+        if (cachedUltAchIdsResolved) return;
+        cachedUltAchIdsResolved = true;
+        try
+        {
+            var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Achievement>();
+            if (sheet == null) return;
+            foreach (var row in sheet)
+            {
+                var desc = row.Description.ExtractText();
+                if (string.IsNullOrEmpty(desc)) continue;
+                if (cachedTeaAchId == 0 && desc.Contains("The Epic of Alexander (Ultimate)", StringComparison.OrdinalIgnoreCase))
+                    cachedTeaAchId = row.RowId;
+                else if (cachedDsrAchId == 0 && desc.Contains("Dragonsong's Reprise (Ultimate)", StringComparison.OrdinalIgnoreCase))
+                    cachedDsrAchId = row.RowId;
+                else if (cachedTopAchId == 0 && desc.Contains("The Omega Protocol (Ultimate)", StringComparison.OrdinalIgnoreCase))
+                    cachedTopAchId = row.RowId;
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// One-time fix for v1.3.0.0 where DSR (968) was mapped to "TEA" and TOP (1122) was mapped to "DSR".
+    /// Uses FFXIV's own loaded Achievement state to fix affected players automatically.
+    /// </summary>
+    private static unsafe void TryMigrateSwappedUltimateIdsV1301(PetStateData pet)
+    {
+        if (pet.UltimateIdFixV1301Done) return;
+
+        // Nothing to migrate if the player has neither TEA nor DSR recorded yet
+        var hasTea = pet.UltimatesCleared.Contains("TEA") || pet.UnlockedAchievements.Contains("ult_tea");
+        var hasDsr = pet.UltimatesCleared.Contains("DSR") || pet.UnlockedAchievements.Contains("ult_dsr");
+        if (!hasTea && !hasDsr)
+        {
+            pet.UltimateIdFixV1301Done = true;
+            return;
+        }
+
+        var achMgr = FFXIVClientStructs.FFXIV.Client.Game.UI.Achievement.Instance();
+        if (achMgr == null || !achMgr->IsLoaded())
+            return; // Wait until FFXIV loads the character's achievement state
+
+        EnsureUltimateAchievementIdsResolved();
+        var gameHasTea = cachedTeaAchId != 0 && achMgr->IsComplete((int)cachedTeaAchId);
+        var gameHasDsr = cachedDsrAchId != 0 && achMgr->IsComplete((int)cachedDsrAchId);
+        var gameHasTop = cachedTopAchId != 0 && achMgr->IsComplete((int)cachedTopAchId);
+
+        var changed = false;
+
+        // 1. DSR (968) erroneously granted "TEA" in v1.3.0.0
+        if (hasTea && gameHasDsr)
+        {
+            if (!gameHasTea)
+            {
+                pet.UltimatesCleared.Remove("TEA");
+                pet.UnlockedAchievements.Remove("ult_tea");
+                pet.UnlockedWeaponSkins.Remove(WeaponSkin.TEA);
+                pet.UnlockedTitles.Remove("The Perfect Legend");
+                if (pet.EquippedWeaponSkin == WeaponSkin.TEA) pet.EquippedWeaponSkin = WeaponSkin.Default;
+                if (string.Equals(pet.EquippedTitle, "The Perfect Legend", StringComparison.OrdinalIgnoreCase))
+                    pet.EquippedTitle = "The Heavens' Legend";
+            }
+
+            if (pet.UltimatesCleared.Add("DSR"))
+                changed = true;
+            changed = true;
+        }
+
+        // 2. TOP (1122) erroneously granted "DSR" in v1.3.0.0
+        if (hasDsr && gameHasTop)
+        {
+            if (!gameHasDsr)
+            {
+                pet.UltimatesCleared.Remove("DSR");
+                pet.UnlockedAchievements.Remove("ult_dsr");
+                pet.UnlockedWeaponSkins.Remove(WeaponSkin.DSR);
+                pet.UnlockedTitles.Remove("The Heavens' Legend");
+                if (pet.EquippedWeaponSkin == WeaponSkin.DSR) pet.EquippedWeaponSkin = WeaponSkin.Default;
+                if (string.Equals(pet.EquippedTitle, "The Heavens' Legend", StringComparison.OrdinalIgnoreCase))
+                    pet.EquippedTitle = "The Alpha Legend";
+            }
+
+            if (pet.UltimatesCleared.Add("TOP"))
+                changed = true;
+            changed = true;
+        }
+
+        pet.UltimateIdFixV1301Done = true;
+        if (changed)
+        {
+            Plugin.ChatGui.Print(L.T(
+                "[PetFrenzy] ★ Fixed Ultimate Raid achievement mapping (v1.3.0.1) based on your character's clears!",
+                "[PetFrenzy] ★ Conquista de Raid Ultimate corrigida automaticamente (v1.3.0.1) com base nos seus clears!"));
             Plugin.Config.Save();
         }
     }

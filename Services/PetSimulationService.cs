@@ -1692,12 +1692,12 @@ public sealed unsafe class PetSimulationService : IDisposable
     {
         var byId = territoryId switch
         {
-            733 => "UCOB",
-            778 => "UWU",
-            968 => "TEA",
-            1122 => "DSR",
-            1228 => "TOP",
-            1261 => "FRU",
+            733 => "UCOB",  // The Unending Coil of Bahamut (Ultimate)
+            777 => "UWU",   // The Weapon's Refrain (Ultimate)
+            887 => "TEA",   // The Epic of Alexander (Ultimate)
+            968 => "DSR",   // Dragonsong's Reprise (Ultimate)
+            1122 => "TOP",  // The Omega Protocol (Ultimate)
+            1238 => "FRU",  // Futures Rewritten (Ultimate)
             _ => string.Empty,
         };
         if (!string.IsNullOrEmpty(byId)) return byId;
