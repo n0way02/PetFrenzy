@@ -276,30 +276,23 @@ public sealed partial class DashboardWindow : Window
             ? L.T("(Hibernating — Paused)", "(Hibernando — Pausado)")
             : $"({L.T($"+{PetSimulationService.OnlineRewardCoins} in", $"+{PetSimulationService.OnlineRewardCoins} em")} {nextSec / 60:00}:{nextSec % 60:00})");
 
-        var supportW = 104f * scale;
+        var supportW = 86f * scale;
+        var supportH = MathF.Max(30f * scale, ImGui.GetFrameHeight());
         var langW = 68f * scale;
         var btnH = ImGui.GetFrameHeight();
         var rightStartX = end.X - padX - (supportW + langW + 8f * scale);
 
-        ImGui.SetCursorScreenPos(new Vector2(rightStartX, midY - btnH * 0.5f));
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.95f, 0.32f, 0.38f, 0.92f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1.00f, 0.44f, 0.49f, 1.00f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.80f, 0.22f, 0.28f, 1.00f));
-        if (ImGui.Button(L.T("♥ Support Me", "♥ Apoiar"), new Vector2(supportW, btnH)))
-            ImGui.OpenPopup("##PfSupportMenu");
-        ImGui.PopStyleColor(3);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(L.T("Support me on Ko-fi or Patreon", "Apoiar no Ko-fi ou Patreon"));
-        if (ImGui.BeginPopup("##PfSupportMenu"))
-        {
-            if (ImGui.MenuItem("Ko-fi  (ko-fi.com/n0way02)"))
-                try { Process.Start(new ProcessStartInfo("https://ko-fi.com/n0way02") { UseShellExecute = true }); } catch { }
-            if (ImGui.MenuItem("Patreon  (patreon.com/cw/n0way02)"))
-                try { Process.Start(new ProcessStartInfo("https://www.patreon.com/cw/n0way02") { UseShellExecute = true }); } catch { }
-            ImGui.EndPopup();
-        }
+        ImGui.SetCursorScreenPos(new Vector2(rightStartX, midY - supportH * 0.5f));
+        DrawSupportSplitPill(
+            "PfSupport",
+            new Vector2(supportW, supportH),
+            L.T(
+                "PetFrenzy is 100% free, but keeping PvP matchmaking, Cloud Save & multiplayer servers online isn't free. Please consider supporting!",
+                "O PetFrenzy é 100% grátis, mas manter o servidor de PvP online, Cloud Save e multiplayer no ar não sai de graça. Considere apoiar!"),
+            () => { try { Process.Start(new ProcessStartInfo("https://www.patreon.com/cw/n0way02") { UseShellExecute = true }); } catch { } },
+            () => { try { Process.Start(new ProcessStartInfo("https://ko-fi.com/n0way02") { UseShellExecute = true }); } catch { } });
 
-        ImGui.SameLine(0, 8f * scale);
+        ImGui.SetCursorScreenPos(new Vector2(rightStartX + supportW + 8f * scale, midY - btnH * 0.5f));
         if (ImGui.Button(L.IsPt ? "PT / EN" : "EN / PT", new Vector2(langW, btnH)))
         {
             Plugin.Config.Language = L.IsPt ? "en" : "pt";
@@ -2165,6 +2158,70 @@ public sealed partial class DashboardWindow : Window
         }
 
         ImGui.EndChild();
+    }
+
+    private static void DrawSupportSplitPill(string id, Vector2 size, string tooltipText, Action onPatreon, Action onKofi)
+    {
+        var pos = ImGui.GetCursorScreenPos();
+        var halfH = MathF.Floor(size.Y * 0.5f);
+        var botH = size.Y - halfH;
+        var dl = ImGui.GetWindowDrawList();
+        var rounding = MathF.Min(7f, halfH * 0.55f);
+
+        ImGui.BeginGroup();
+        var patreonClicked = ImGui.InvisibleButton($"##{id}_patreon", new Vector2(size.X, halfH));
+        var patreonHovered = ImGui.IsItemHovered();
+        var patreonActive = ImGui.IsItemActive();
+
+        ImGui.SetCursorScreenPos(new Vector2(pos.X, pos.Y + halfH));
+        var kofiClicked = ImGui.InvisibleButton($"##{id}_kofi", new Vector2(size.X, botH));
+        var kofiHovered = ImGui.IsItemHovered();
+        var kofiActive = ImGui.IsItemActive();
+        ImGui.EndGroup();
+
+        var patreonCol = patreonActive
+            ? ImGui.GetColorU32(new Vector4(0.38f, 0.16f, 0.78f, 1f))
+            : patreonHovered
+                ? ImGui.GetColorU32(new Vector4(0.58f, 0.33f, 1.00f, 1f))
+                : ImGui.GetColorU32(new Vector4(0.49f, 0.23f, 0.93f, 1f));
+
+        var kofiCol = kofiActive
+            ? ImGui.GetColorU32(new Vector4(0.84f, 0.70f, 0.04f, 1f))
+            : kofiHovered
+                ? ImGui.GetColorU32(new Vector4(1.00f, 0.90f, 0.30f, 1f))
+                : ImGui.GetColorU32(new Vector4(0.96f, 0.82f, 0.09f, 1f));
+
+        dl.AddRectFilled(pos, new Vector2(pos.X + size.X, pos.Y + halfH), patreonCol, rounding, ImDrawFlags.RoundCornersTop);
+        dl.AddRectFilled(new Vector2(pos.X, pos.Y + halfH), new Vector2(pos.X + size.X, pos.Y + size.Y), kofiCol, rounding, ImDrawFlags.RoundCornersBottom);
+        dl.AddLine(new Vector2(pos.X, pos.Y + halfH), new Vector2(pos.X + size.X, pos.Y + halfH), ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.22f)), 1f);
+
+        var font = ImGui.GetFont();
+        var fontSize = ImGui.GetFontSize() * 0.82f;
+        var white = ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 1f));
+        var scaleRatio = fontSize / ImGui.GetFontSize();
+
+        var pSize = ImGui.CalcTextSize("Patreon") * scaleRatio;
+        dl.AddText(font, fontSize, new Vector2(pos.X + (size.X - pSize.X) * 0.5f, pos.Y + (halfH - pSize.Y) * 0.5f), white, "Patreon");
+
+        var kSize = ImGui.CalcTextSize("Ko-Fi") * scaleRatio;
+        var darkText = ImGui.GetColorU32(new Vector4(0.09f, 0.04f, 0.15f, 1f));
+        dl.AddText(font, fontSize, new Vector2(pos.X + (size.X - kSize.X) * 0.5f, pos.Y + halfH + (botH - kSize.Y) * 0.5f), darkText, "Ko-Fi");
+
+        if (patreonHovered || kofiHovered)
+        {
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12f, 8f));
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, 6f);
+            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.08f, 0.08f, 0.11f, 0.96f));
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(1f, 1f, 1f, 0.16f));
+            ImGui.BeginTooltip();
+            ImGui.TextUnformatted(tooltipText);
+            ImGui.EndTooltip();
+            ImGui.PopStyleColor(2);
+            ImGui.PopStyleVar(2);
+        }
+
+        if (patreonClicked) onPatreon();
+        if (kofiClicked) onKofi();
     }
 
     private static void DrawStatBar(string label, float val, Vector4 col)
